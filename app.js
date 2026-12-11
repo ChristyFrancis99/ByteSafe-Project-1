@@ -79,6 +79,7 @@ app.use(helmet({
 }));
 app.use(express.urlencoded({ extended: false, limit: '20kb', parameterLimit: 20 }));
 app.use('/css', express.static(path.join(__dirname, 'css'), { maxAge: isProduction ? '1h' : 0 }));
+app.use('/assets', express.static(path.join(__dirname, 'assets'), { maxAge: isProduction ? '1h' : 0 }));
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));

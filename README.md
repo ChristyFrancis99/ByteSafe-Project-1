@@ -1,24 +1,130 @@
 # ByteSafe
 
-ByteSafe is a file-sharing app with account-backed file lists and download-limited share links.
+ByteSafe is a Node.js and Express file-sharing app. Signed-in users can upload files, set a download limit, and share a link with a recipient.
 
-## Local setup
+## Contents
 
-1. Install Node.js 24 and MySQL 8.
-2. Have the MySQL administrator create the `secure_file_transfer` database, create the restricted `sft_app` application account, and import `database/schema.sql`. The application account should have only `SELECT`, `INSERT`, `UPDATE`, and `DELETE` privileges.
-3. Copy `.env.example` to `.env` and set the `sft_app` credentials and a stable random `SESSION_SECRET` of at least 32 characters. Do not commit `.env`.
-4. Run `npm install`, then `npm start` or `npm run dev`.
-5. Visit `/` for the public homepage. Create an account at `/signup`; successful registration signs the user in and opens `/dashboard`.
+- [What it does](#what-it-does)
+- [Project layout](#project-layout)
+- [Requirements](#requirements)
+- [Run locally](#run-locally)
+- [Routes](#routes)
+- [Security and current limitations](#security-and-current-limitations)
+- [Tests](#tests)
 
-Login accepts the account email address or username. Dashboard pages require authentication. The available navigation routes are `/dashboard`, `/dashboard/my-files`, `/dashboard/shared-files`, `/dashboard/received-files`, `/dashboard/downloads`, and `/dashboard/settings`.
+## What it does
 
-Authentication uses bcrypt password hashes, CSRF tokens, rate limits, regenerated sessions, and a MySQL-backed session store. Cookies are HTTP-only, SameSite=Lax, Secure in production, and expire after 30 minutes of inactivity. The app checks the database, users table, and session table at startup.
+- Creates accounts and signs users in.
+- Lets signed-in users upload files up to 50 MB and choose a limit of one to ten downloads.
+- Creates a share link that a recipient can open without an account.
+- Provides previews for supported image, audio, video, and PDF files to the file owner.
+- Keeps account sessions in MySQL.
 
-For production, configure HTTPS. If TLS terminates at a reverse proxy, set `TRUST_PROXY` to the exact trusted proxy IP addresses or CIDRs as a comma-separated list. Do not use a wildcard or hop-count trust setting.
+## Project layout
 
-## Current transfer capabilities
+Files are grouped by what they do. Keep templates, route handlers, and styles in their current folders because the app references them by path.
 
-Uploads are limited to 50 MB. Shared files can be configured for one to ten downloads. Recipients open the generated `/?key=...` link and can download without an account. Image, audio, video, and PDF previews are supported for the share owner. Older share records without owner IDs do not appear in an account's files.
+```text
+.
+├── app.js                  # Express app, middleware, and startup
+├── assets/
+│   └── images/             # Images used by the site
+├── config/                 # MySQL connection and session store
+├── controllers/            # Authentication and file request logic
+├── css/                    # Page stylesheets
+├── database/
+│   └── schema.sql          # Users and sessions tables
+├── routes/                 # Authentication and file routes
+├── test/                   # Node.js test suite
+├── uploads/                # Runtime file uploads; keep user data out of Git
+├── utils/                  # Validation, error handling, and helpers
+├── views/                  # EJS pages
+├── .env.example            # Environment variable template
+├── package.json            # Scripts and dependencies
+└── README.md
+```
 
-This version stores original files on the app host. It does not encrypt file contents, perform peer-to-peer transfer, automatically expire or delete links/files, track received-file or download history, or support account editing. The homepage and dashboard describe these limits directly; no encryption or transfer status is simulated.
-# ByteSafe---Project-1
+The homepage illustration is in `assets/images/hero-paper-planes.png` and is served from `/assets`. CSS is in `css/` and served from `/css`. `node_modules/`, `.env`, and uploaded files are local runtime files and should not be committed.
+
+## Requirements
+
+- Node.js 24 or newer
+- MySQL 8
+
+## Run locally
+
+### 1. Create the database and restricted app account
+
+Using a MySQL administrator account, create the database and app account. Replace the example password with a unique local password:
+
+```sql
+CREATE DATABASE secure_file_transfer;
+CREATE USER 'sft_app'@'localhost' IDENTIFIED BY 'replace_with_a_strong_password';
+GRANT SELECT, INSERT, UPDATE, DELETE ON secure_file_transfer.* TO 'sft_app'@'localhost';
+```
+
+Import the schema as an administrator. In PowerShell, run this from the project root:
+
+```powershell
+Get-Content database/schema.sql | mysql -u root -p
+```
+
+On macOS or Linux, use `mysql -u root -p < database/schema.sql` instead.
+
+### 2. Configure the app
+
+Copy `.env.example` to `.env`, then set the database password and a private session secret. Generate a secret with:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+PowerShell users can copy the template with:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT`, `NODE_ENV`, and `SESSION_SECRET` in `.env`. Use `sft_app` and `secure_file_transfer` for `DB_USER` and `DB_NAME`. Do not commit `.env`.
+
+### 3. Install and start
+
+```sh
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Use `npm start` to run without the development file watcher.
+
+## Routes
+
+| Path | Purpose | Access |
+| --- | --- | --- |
+| `/` | Public homepage | Public |
+| `/signup` | Create an account | Public |
+| `/login` | Sign in with email or username | Public |
+| `/logout` | Sign out | Signed-in user, POST |
+| `/dashboard` | File upload and dashboard | Signed-in user |
+| `/dashboard/my-files` | Owned files | Signed-in user |
+| `/dashboard/shared-files` | Shared files | Signed-in user |
+| `/dashboard/received-files` | Placeholder; receiving history is not implemented | Signed-in user |
+| `/dashboard/downloads` | Placeholder; download history is not implemented | Signed-in user |
+| `/dashboard/settings` | Placeholder; account editing is not implemented | Signed-in user |
+| `/?key=…` | Open a share link | Public |
+| `/preview/:key` | Preview an owned file | Signed-in user |
+
+Uploads and downloads use `POST /upload` and `POST /download` respectively. The older `/upload` and `/download` GET paths redirect to the dashboard.
+
+## Security and current limitations
+
+Passwords are stored as bcrypt hashes. The app uses CSRF protection, rate limits for login and signup, HTTP-only session cookies, regenerated sessions, Helmet security headers, and a MySQL-backed session store. Sessions expire after 30 minutes of inactivity.
+
+Shared files are stored on the app host in their original form. This version does not encrypt file contents, transfer files peer-to-peer, automatically expire or delete links/files, track recipient download history, or support account editing. A download limit is enforced, but it is not an expiration feature. Use HTTPS in production. If HTTPS terminates at a reverse proxy, configure `TRUST_PROXY` with only the proxy's explicit IP addresses or CIDRs.
+
+## Tests
+
+Run the Node.js test suite with:
+
+```sh
+npm test
+```
