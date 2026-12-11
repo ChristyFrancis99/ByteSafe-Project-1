@@ -29,7 +29,7 @@ Files are grouped by what they do. Keep templates, route handlers, and styles in
 .
 ├── app.js                  # Express app, middleware, and startup
 ├── assets/
-│   └── images/             # Images used by the site
+│   └── images/             # Homepage and other site images
 ├── config/                 # MySQL connection and session store
 ├── controllers/            # Authentication and file request logic
 ├── css/                    # Page stylesheets
@@ -87,6 +87,8 @@ Copy-Item .env.example .env
 ```
 
 Set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT`, `NODE_ENV`, and `SESSION_SECRET` in `.env`. Use `sft_app` and `secure_file_transfer` for `DB_USER` and `DB_NAME`. Do not commit `.env`.
+
+For local development, the app permits MySQL RSA public-key retrieval only when `DB_HOST` is `localhost`, `127.0.0.1`, or `::1` and `NODE_ENV` is not `production`. This supports MySQL's `caching_sha2_password` authentication over a local TCP connection. In production, connect to MySQL over TLS or configure a trusted server public key; do not enable unverified public-key retrieval.
 
 ### 3. Install and start
 

@@ -101,7 +101,7 @@
       <div class="footer-bottom"><span>© <%= new Date().getFullYear() %> ByteSafe</span><span>Share files with clarity.</span><a href="#home">Back to top ↑</a></div>
     </div>
   </footer>
-  <script>
+  <script nonce="<%= cspNonce %>">
     (() => {
       const sectionIds = ['home', 'about', 'how-it-works'];
       const links = document.querySelectorAll('[data-nav-section]');
@@ -119,10 +119,8 @@
         if (desktopNav) {
           const activeLink = desktopNav.querySelector(`[data-nav-section="${id}"]`);
           if (activeLink) {
-            const navRect = desktopNav.getBoundingClientRect();
-            const linkRect = activeLink.getBoundingClientRect();
-            desktopNav.style.setProperty('--active-left', `${linkRect.left - navRect.left}px`);
-            desktopNav.style.setProperty('--active-width', `${linkRect.width}px`);
+            desktopNav.style.setProperty('--active-left', `${activeLink.offsetLeft}px`);
+            desktopNav.style.setProperty('--active-width', `${activeLink.offsetWidth}px`);
           }
         }
       };
@@ -147,7 +145,23 @@
       window.addEventListener('resize', scheduleUpdate);
       window.addEventListener('hashchange', scheduleUpdate);
       links.forEach((link) => link.addEventListener('click', () => setActiveSection(link.dataset.navSection)));
-      updateActiveSection();
+
+      // Measure after layout so the sliding pill starts under the correct link.
+      const syncIndicator = () => {
+        if (desktopNav) {
+          const activeLink = desktopNav.querySelector('.nav-current');
+          if (activeLink) {
+            desktopNav.style.setProperty('--active-left', `${activeLink.offsetLeft}px`);
+            desktopNav.style.setProperty('--active-width', `${activeLink.offsetWidth}px`);
+          }
+        }
+        updateActiveSection();
+      };
+      requestAnimationFrame(syncIndicator);
+      window.addEventListener('load', syncIndicator, { once: true });
+      if (desktopNav && 'ResizeObserver' in window) {
+        new ResizeObserver(syncIndicator).observe(desktopNav);
+      }
     })();
   </script>
 </body>
