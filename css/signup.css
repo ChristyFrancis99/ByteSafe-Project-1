@@ -1,0 +1,70 @@
+body {
+  background-color: #212120;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  margin: 0;
+}
+
+.signup-container {
+  text-align: center;
+}
+
+h2 {
+  margin-bottom: 20px;
+  color: #e0e0e0;
+}
+
+form {
+  background-color: #1c1d1c;
+  padding: 30px 40px;
+  border-radius: 10px;
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.4);
+  width: 350px;
+  text-align: left;
+  margin: 0 auto;
+}
+
+label {
+  font-weight: bold;
+  display: block;
+  margin-bottom: 5px;
+  color: #d0d0d0;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"] {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 15px;
+  background-color: #2b2b2b;
+  color: #f0f0f0;
+  border: 1px solid #555;
+  border-radius: 5px;
+  box-sizing: border-box;
+}
+
+input::placeholder {
+  color: #aaa;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  background-color: #4d4e4d;
+  color: white;
+  font-weight: bold;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+button:hover {
+  background-color: #6b6c6b;
+}
+
+.form-message { margin: 0 0 1rem; padding: .75rem; border-radius: .5rem; background: #fff0f0; color: #8b1e1e; line-height: 1.45; }

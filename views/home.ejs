@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Create limited-use file sharing links with ByteSafe.">
+  <title>ByteSafe — Share files with control</title>
+  <link rel="stylesheet" href="/css/public.css">
+</head>
+<body>
+  <header class="site-header home-header">
+    <div class="site-nav-wrap">
+      <a class="wordmark" href="/" aria-label="ByteSafe home">ByteSafe</a>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <a class="nav-current" href="#home" data-nav-section="home" aria-current="location">Home</a>
+        <a href="#about" data-nav-section="about">About</a>
+        <a href="#how-it-works" data-nav-section="how-it-works">How It Works</a>
+      </nav>
+      <nav class="desktop-actions" aria-label="Account navigation">
+        <% if (currentUser) { %>
+          <a href="/dashboard">Dashboard</a>
+          <form action="/logout" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nav-text-button" type="submit">Log out</button></form>
+        <% } else { %>
+          <a href="/login">Login</a>
+          <a class="button button-orange button-small" href="/signup">Sign Up</a>
+        <% } %>
+      </nav>
+      <details class="mobile-nav">
+        <summary aria-label="Open navigation">Menu</summary>
+        <nav aria-label="Mobile navigation">
+          <a href="#home" data-nav-section="home" aria-current="location">Home</a><a href="#about" data-nav-section="about">About</a><a href="#how-it-works" data-nav-section="how-it-works">How It Works</a>
+          <% if (currentUser) { %><a href="/dashboard">Dashboard</a><form action="/logout" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit">Log out</button></form><% } else { %><a href="/login">Login</a><a href="/signup">Sign Up</a><% } %>
+        </nav>
+      </details>
+    </div>
+  </header>
+
+  <main>
+    <% if (message) { %><div class="site-notice" role="status"><%= message %></div><% } %>
+    <section class="hero section-width" id="home" aria-labelledby="hero-title">
+      <div class="hero-content-panel">
+        <p class="eyebrow">FILE SHARING, MADE CLEAR</p>
+        <h1 id="hero-title">Share Files.<br><span>Not Your Privacy.</span></h1>
+        <p class="hero-copy">Create a share link with a download limit and keep track of files you share.</p>
+        <div class="hero-actions">
+          <a class="button button-orange" href="<%= currentUser ? '/dashboard' : '/signup' %>"><%= currentUser ? 'Open dashboard' : 'Get Started' %></a>
+          <a class="button button-outline" href="#about">Learn More</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section section-width" id="about" aria-labelledby="about-title">
+      <div class="section-intro">
+        <p class="eyebrow">ABOUT BYTESAFE</p>
+        <h2 id="about-title">Your Files. Your Control.</h2>
+        <p>ByteSafe helps you create simple file links with clear limits. Here is what this version supports today.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card"><span class="feature-number">01</span><h3>Privacy First</h3><p>Share links use random keys and a download limit. Shared files remain on the app host until removed.</p></article>
+        <article class="feature-card"><span class="feature-number">02</span><h3>Account Security</h3><p>Passwords are stored as bcrypt hashes, and account pages use protected server sessions.</p><small>File contents are not encrypted in this version.</small></article>
+        <article class="feature-card"><span class="feature-number">03</span><h3>Limited Sharing</h3><p>Choose between one and ten downloads for a link. Automatic link expiration is not available yet.</p></article>
+      </div>
+    </section>
+
+    <section class="content-section steps-section" id="how-it-works" aria-labelledby="steps-title">
+      <div class="section-width">
+        <div class="section-intro">
+          <p class="eyebrow">HOW IT WORKS</p>
+          <h2 id="steps-title">How It Works</h2>
+          <p>Four steps using the transfer features available in ByteSafe today.</p>
+        </div>
+        <ol class="steps-grid">
+          <li><span>01</span><h3>Select files</h3><p>Choose a file from your device, up to 50 MB.</p></li>
+          <li><span>02</span><h3>Set a limit</h3><p>Choose how many downloads the share link allows.</p></li>
+          <li><span>03</span><h3>Share the link</h3><p>ByteSafe stores the file on the app host and creates a random share key.</p></li>
+          <li><span>04</span><h3>Recipient downloads</h3><p>The recipient opens the link and downloads the file from the app host.</p></li>
+        </ol>
+        <p class="implementation-note">Encryption, device-side decryption, peer-to-peer transfer, and automatic expiration are not implemented yet.</p>
+      </div>
+    </section>
+
+    <section class="final-cta section-width" aria-labelledby="cta-title">
+      <p class="eyebrow">READY WHEN YOU ARE</p>
+      <h2 id="cta-title">Ready to share a file?</h2>
+      <p>Start with a download-limited link and review how files are stored before sharing.</p>
+      <a class="button button-orange" href="<%= currentUser ? '/dashboard' : '/signup' %>"><%= currentUser ? 'Open dashboard' : 'Get Started' %></a>
+    </section>
+  </main>
+
+  <footer class="site-footer home-footer">
+    <div class="section-width footer-inner">
+      <div class="footer-kicker">BYTE SAFE · NAVIGATION</div>
+      <div class="footer-columns">
+        <nav aria-label="Explore ByteSafe"><h2>Explore</h2><a href="#home">Home</a><a href="#about">About</a><a href="#how-it-works">How it works</a></nav>
+        <nav aria-label="Your account"><h2>Your account</h2><a href="/login">Log in</a><a href="/signup">Create an account</a></nav>
+        <div class="footer-about"><h2>File sharing, made clear.</h2><p>Create a share link with a download limit and keep track of the files you share.</p></div>
+        <div class="footer-cta"><p>Ready to share a file?</p><a class="footer-cta-link" href="<%= currentUser ? '/dashboard' : '/signup' %>"><%= currentUser ? 'Open your dashboard' : 'Get started' %><span aria-hidden="true">↗</span></a></div>
+      </div>
+      <div class="footer-wordmark" aria-label="ByteSafe">BYTESAFE</div>
+      <div class="footer-bottom"><span>© <%= new Date().getFullYear() %> ByteSafe</span><span>Share files with clarity.</span><a href="#home">Back to top ↑</a></div>
+    </div>
+  </footer>
+  <script>
+    (() => {
+      const sectionIds = ['home', 'about', 'how-it-works'];
+      const links = document.querySelectorAll('[data-nav-section]');
+      const sections = sectionIds.map((id) => document.getElementById(id)).filter(Boolean);
+      const desktopNav = document.querySelector('.desktop-nav');
+      let scheduled = false;
+
+      const setActiveSection = (id) => {
+        links.forEach((link) => {
+          const isActive = link.dataset.navSection === id;
+          link.classList.toggle('nav-current', isActive);
+          if (isActive) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
+        });
+        if (desktopNav) {
+          const activeLink = desktopNav.querySelector(`[data-nav-section="${id}"]`);
+          if (activeLink) {
+            const navRect = desktopNav.getBoundingClientRect();
+            const linkRect = activeLink.getBoundingClientRect();
+            desktopNav.style.setProperty('--active-left', `${linkRect.left - navRect.left}px`);
+            desktopNav.style.setProperty('--active-width', `${linkRect.width}px`);
+          }
+        }
+      };
+
+      const updateActiveSection = () => {
+        scheduled = false;
+        const marker = window.innerHeight * 0.35;
+        let active = sections[0];
+        for (const section of sections) {
+          if (section.getBoundingClientRect().top <= marker) active = section;
+        }
+        setActiveSection(active.id);
+      };
+
+      const scheduleUpdate = () => {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(updateActiveSection);
+      };
+
+      window.addEventListener('scroll', scheduleUpdate, { passive: true });
+      window.addEventListener('resize', scheduleUpdate);
+      window.addEventListener('hashchange', scheduleUpdate);
+      links.forEach((link) => link.addEventListener('click', () => setActiveSection(link.dataset.navSection)));
+      updateActiveSection();
+    })();
+  </script>
+</body>
+</html>

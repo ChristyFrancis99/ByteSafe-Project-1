@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><%= title %> · ByteSafe</title><link rel="stylesheet" href="/css/dashboard.css"></head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="wordmark" href="/dashboard">ByteSafe</a>
+      <nav class="side-nav" aria-label="Dashboard navigation">
+        <a class="nav-link <%= activePage === 'dashboard' ? 'is-active' : '' %>" href="/dashboard">Dashboard</a>
+        <a class="nav-link <%= activePage === 'my-files' ? 'is-active' : '' %>" href="/dashboard/my-files">My Files</a>
+        <a class="nav-link <%= activePage === 'shared-files' ? 'is-active' : '' %>" href="/dashboard/shared-files">Shared Files</a>
+        <a class="nav-link <%= activePage === 'received-files' ? 'is-active' : '' %>" href="/dashboard/received-files">Received Files</a>
+        <a class="nav-link <%= activePage === 'downloads' ? 'is-active' : '' %>" href="/dashboard/downloads">Downloads</a>
+        <a class="nav-link <%= activePage === 'settings' ? 'is-active' : '' %>" href="/dashboard/settings">Settings</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <p class="storage-note">Files are stored on the app host. Contents are not encrypted in this version.</p>
+        <div class="user-chip"><span><%= currentUser.name || currentUser.username %></span><form action="/logout" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="link-button" type="submit">Log out</button></form></div>
+      </div>
+    </aside>
+    <main class="workspace">
+      <header class="topbar"><button class="menu-button" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button><a class="topbar-brand" href="/dashboard">ByteSafe</a><div class="topbar-user"><%= currentUser.name || currentUser.username %></div></header>
+      <section class="page-content">
+        <p class="eyebrow">YOUR ACCOUNT</p><h1><%= title %></h1><p class="page-description"><%= description %></p>
+        <% if (activePage === 'settings') { %>
+          <dl class="settings-list"><div><dt>Full name</dt><dd><%= currentUser.name || 'Not provided' %></dd></div><div><dt>Username</dt><dd><%= currentUser.username %></dd></div><div><dt>Email address</dt><dd><%= currentUser.email || 'Not available' %></dd></div><div><dt>Session</dt><dd>Expires after 30 minutes of inactivity</dd></div></dl>
+        <% } else { %>
+          <div class="empty-state"><h2>No records to show</h2><p><%= note %></p><a class="button button-outline" href="/dashboard">Return to dashboard</a></div>
+        <% } %>
+      </section>
+    </main>
+  </div>
+  <script nonce="<%= cspNonce %>">
+    const menuButton = document.querySelector('.menu-button');
+    const sidebar = document.getElementById('sidebar');
+    menuButton.addEventListener('click', () => {
+      const open = sidebar.classList.toggle('is-open');
+      menuButton.setAttribute('aria-expanded', String(open));
+    });
+  </script>
+</body>
+</html>

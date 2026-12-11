@@ -1,0 +1,173 @@
+/* DOWNLOAD TAB - Dark Theme */
+#download.tab-content {
+  background: #1c1d1c;
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(255, 255, 255, 0.05);
+  max-width: 500px;
+  margin: 20px auto;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  color: #eee;
+}
+
+#download .form-block {
+  text-align: center;
+}
+
+#download .form-block h2 {
+  font-size: 24px;
+  color: #fff;
+  margin-bottom: 20px;
+}
+
+/* Form */
+#download form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+#download input[type="text"] {
+  padding: 10px;
+  border: 1px solid #555;
+  border-radius: 6px;
+  font-size: 14px;
+  background-color: #2a2b2a;
+  color: #eee;
+  transition: border-color 0.3s ease;
+}
+
+#download input[type="text"]:focus {
+  border-color: #888;
+  outline: none;
+}
+
+/* Button */
+#download button {
+  background: #666;
+  color: #fff;
+  padding: 10px 15px;
+  border: none;
+  border-radius: 6px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.3s ease;
+}
+
+#download button:hover {
+  background: #444;
+}
+
+/* Error Message */
+#download .error {
+  margin-top: 15px;
+  color: #ff5c5c;
+  font-weight: bold;
+  background: #3b1f1f;
+  border: 1px solid #cc4444;
+  padding: 8px;
+  border-radius: 5px;
+  font-size: 14px;
+}
+
+/* Reset */
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: #212120;
+}
+
+/* HEADER */
+.header {
+  text-align: center;
+  padding: 40px 0;
+  background: #4d4e4d;
+}
+
+.header .project-name {
+  font-size: 48px;
+  font-weight: bold;
+  color: #fff;
+}
+
+/* CHROME TAB NAVBAR */
+.chrome_tab_container {
+  height: 40px;
+  background: #4d4e4d;
+  display: flex;
+  padding-left: 10px;
+}
+
+.chrome_tab_list {
+  display: flex;
+  white-space: nowrap;
+  flex-grow: 1;
+}
+
+.chrome_tab {
+  height: 100%;
+  display: inline-block;
+  position: relative;
+  margin-left: -1px;
+  cursor: pointer;
+}
+
+.chrome_tab .inner {
+  height: 100%;
+  border-radius: 10px 10px 0 0;
+  padding: 7px 20px 5px 20px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.3s ease;
+}
+
+.chrome_tab .text {
+  text-decoration: none;
+  color: #fff;
+  font-size: 14px;
+}
+
+.chrome_tab.active_tab .inner {
+  background: #1c1d1c;
+  z-index: 100;
+  font-weight: bold;
+}
+
+.chrome_tab:not(.active_tab):hover .inner {
+  background: #3d3e3d;
+}
+
+.chrome_tab .border_left,
+.chrome_tab .border_right {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 20px;
+  width: 1px;
+  background: #888;
+  transition: opacity 0.3s ease;
+}
+
+.chrome_tab .border_left {
+  left: 0;
+}
+.chrome_tab .border_right {
+  right: 0;
+}
+
+.chrome_tab:first-child .border_left {
+  opacity: 0;
+}
+
+.chrome_tab:hover .border_left,
+.chrome_tab:hover .border_right {
+  opacity: 0;
+}
+
+.chrome_tab .icon i {
+  color: #ccc;
+  font-size: 14px;
+}

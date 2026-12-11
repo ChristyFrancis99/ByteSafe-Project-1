@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Secure File Transfer</title>
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="project-name">Secure File Transfer</div>
+  </div>
+
+  <!-- NAVIGATION BAR (Chrome Tab Style) -->
+  <div class="chrome_tab_container">
+    <div class="chrome_tab_list">
+      <div class="chrome_tab active_tab">
+        <div class="inner">
+          <span class="border_left"></span>
+          <span class="border_right"></span>
+          <div class="icon"><i class="fas fa-upload"></i></div>
+          <a href="/upload" class="text">Upload</a>
+        </div>
+      </div>
+      <div class="chrome_tab">
+        <div class="inner">
+          <span class="border_left"></span>
+          <span class="border_right"></span>
+          <div class="icon"><i class="fas fa-download"></i></div>
+          <a href="/download" class="text">Download</a>
+        </div>
+      </div>
+      <div class="chrome_tab">
+        <div class="inner">
+          <span class="border_left"></span>
+          <span class="border_right"></span>
+          <div class="icon"><i class="fas fa-layer-group"></i></div>
+          <a href="/multi_download" class="text">Multi-Download</a>
+        </div>
+      </div>
+
+
+      <div class="chrome_tab">
+        <div class="inner">
+          <span class="border_left"></span>
+          <span class="border_right"></span>
+          <div class="icon"><i class="fas fa-logout"></i></div>
+          <a href="/login" class="text">Logout</a>
+        </div>
+      </div>
+
+
+      <!-- NAVIGATION BAR (Chrome Tab Style)
+<div class="chrome_tab_container">
+  <div class="chrome_tab_list">
+    <!-- existing tab buttons... -->
+  <!-- </div> -->
+
+  <!-- NEW Logout Button -->
+  <!-- <div class="logout-container">
+    <form action="/logout" method="POST">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button type="submit" class="logout-button">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </button>
+    </form>
+  </div>
+</div> --> 
+
+    </div>
+  </div>
+
+</body>
+</html>

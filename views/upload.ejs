@@ -1,0 +1,76 @@
+  <!DOCTYPE html>
+<html>
+<head>
+  <title>Secure File Transfer</title>
+  <link rel="stylesheet" href="/css/upload.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="project-name">Secure File Transfer</div>
+  </div>
+
+  <!-- NAVIGATION BAR (Chrome Tab Style) -->
+  <div class="chrome_tab_container">
+    <div class="chrome_tab_list">
+      <div class="chrome_tab active_tab">
+        <div class="inner">
+          <span class="border_left"></span>
+          <span class="border_right"></span>
+          <div class="icon"><i class="fas fa-upload"></i></div>
+          <a href="/upload" class="text">Upload</a>
+        </div>
+      </div>
+      <div class="chrome_tab">
+        <div class="inner">
+          <span class="border_left"></span>
+          <span class="border_right"></span>
+          <div class="icon"><i class="fas fa-download"></i></div>
+          <a href="/download" class="text">Download</a>
+        </div>
+      </div>
+      <div class="chrome_tab">
+        <div class="inner">
+          <span class="border_left"></span>
+          <span class="border_right"></span>
+          <div class="icon"><i class="fas fa-layer-group"></i></div>
+          <a href="/multi_download" class="text">Multi-Download</a>
+        </div>
+      </div>
+      <div class="chrome_tab">
+        <div class="inner">
+          <span class="border_left"></span>
+          <span class="border_right"></span>
+          <div class="icon"><i class="fas fa-logout"></i></div>
+          <a href="/login" class="text">Logout</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- UPLOAD TAB -->
+  <div id="upload" class="tab-content">
+    <div class="form-block">
+      <h2>Upload a File</h2>
+      <form action="/upload" method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="file" name="file" required />
+        <input type="number" name="limit" min="1" max="10" placeholder="Download Limit" required />
+        <button type="submit">Upload</button>
+      </form>
+
+      <% if (uploadedKey) { %>
+      <div class="secure-key-box">
+        <label>Secure Key:</label>
+        <input type="text" value="<%= uploadedKey %>" readonly />
+      </div>
+      <% } %>
+    </div>
+  </div>
+
+</body>
+</html>
+
+
