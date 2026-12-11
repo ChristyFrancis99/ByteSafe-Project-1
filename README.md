@@ -8,6 +8,7 @@ ByteSafe is a Node.js and Express file-sharing app. Signed-in users can upload f
 - [Project layout](#project-layout)
 - [Requirements](#requirements)
 - [Run locally](#run-locally)
+- [Use ByteSafe](#use-bytesafe)
 - [Routes](#routes)
 - [Security and current limitations](#security-and-current-limitations)
 - [Tests](#tests)
@@ -95,6 +96,30 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000). Use `npm start` to run without the development file watcher.
+
+## Use ByteSafe
+
+### Create an account and sign in
+
+1. Open the ByteSafe homepage and choose **Get Started**, or open `/signup` directly.
+2. Enter your name, a username, email address, and password, then submit the form.
+3. After registration, ByteSafe signs you in and opens your dashboard. To return later, choose **Login** and sign in with your email address or username and password.
+
+### Upload and share a file
+
+1. In the dashboard, choose a file from your device. Files must be 50 MB or smaller.
+2. Choose how many downloads the share link allows, from one to ten.
+3. Submit the upload form. ByteSafe stores the file on the app host and displays the generated share link.
+4. Copy the link and send it to the intended recipient. Anyone with the link can use it while its download limit remains.
+5. Find your uploads in **My Files** or **Shared Files**. Supported image, audio, video, and PDF files can be previewed by their owner.
+
+### Download a shared file
+
+1. Open the share link you received. You do not need a ByteSafe account to download.
+2. Check the file details and use the download control on the share page.
+3. The link stops providing downloads once its configured download limit has been reached.
+
+If a link is unavailable, it may be invalid or its download limit may have been used up. Links do not currently have automatic expiration. Shared files are stored on the app host without file-content encryption, so only share files you are comfortable storing in this way.
 
 ## Routes
 
