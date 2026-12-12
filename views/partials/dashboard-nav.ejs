@@ -1,0 +1,72 @@
+<header class="site-header dashboard-header">
+  <div class="site-nav-wrap">
+    <a class="wordmark" href="/dashboard" aria-label="ByteSafe dashboard home">ByteSafe</a>
+
+    <nav class="desktop-nav" aria-label="Dashboard navigation">
+      <a class="<%= activePage === 'my-files' ? 'nav-current' : '' %>" href="/dashboard/my-files" <%= activePage === 'my-files' ? 'aria-current="page"' : '' %>>My Files</a>
+      <a class="<%= activePage === 'shared-files' ? 'nav-current' : '' %>" href="/dashboard/shared-files" <%= activePage === 'shared-files' ? 'aria-current="page"' : '' %>>Shared Files</a>
+      <a class="<%= activePage === 'received-files' ? 'nav-current' : '' %>" href="/dashboard/received-files" <%= activePage === 'received-files' ? 'aria-current="page"' : '' %>>Received Files</a>
+      <a class="<%= activePage === 'downloads' ? 'nav-current' : '' %>" href="/dashboard/downloads" <%= activePage === 'downloads' ? 'aria-current="page"' : '' %>>Downloads</a>
+    </nav>
+
+    <div class="desktop-actions">
+      <div class="user-menu" id="user-menu">
+        <button
+          type="button"
+          class="user-menu-trigger"
+          id="user-menu-trigger"
+          aria-haspopup="true"
+          aria-expanded="false"
+          aria-controls="user-menu-dropdown"
+        >
+          <span class="user-menu-name"><%= currentUser.name || currentUser.username %></span>
+          <span class="user-menu-caret" aria-hidden="true">&#9662;</span>
+        </button>
+        <div class="user-menu-dropdown" id="user-menu-dropdown" role="menu" hidden>
+          <a class="user-menu-item <%= activePage === 'settings' ? 'is-active' : '' %>" href="/dashboard/settings" role="menuitem">Settings</a>
+          <form action="/logout" method="POST" role="none">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="user-menu-item user-menu-logout" type="submit" role="menuitem">Logout</button>
+          </form>
+        </div>
+      </div>
+
+      <details class="mobile-nav">
+        <summary aria-label="Open navigation">Menu</summary>
+        <nav aria-label="Mobile dashboard navigation">
+          <a class="<%= activePage === 'dashboard' ? 'nav-current' : '' %>" href="/dashboard">Dashboard</a>
+          <a class="<%= activePage === 'my-files' ? 'nav-current' : '' %>" href="/dashboard/my-files">My Files</a>
+          <a class="<%= activePage === 'shared-files' ? 'nav-current' : '' %>" href="/dashboard/shared-files">Shared Files</a>
+          <a class="<%= activePage === 'received-files' ? 'nav-current' : '' %>" href="/dashboard/received-files">Received Files</a>
+          <a class="<%= activePage === 'downloads' ? 'nav-current' : '' %>" href="/dashboard/downloads">Downloads</a>
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>
+<script nonce="<%= cspNonce %>">
+  (() => {
+    const menu = document.getElementById('user-menu');
+    const trigger = document.getElementById('user-menu-trigger');
+    const dropdown = document.getElementById('user-menu-dropdown');
+    if (!menu || !trigger || !dropdown) return;
+
+    const setOpen = (open) => {
+      dropdown.hidden = !open;
+      trigger.setAttribute('aria-expanded', String(open));
+    };
+
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setOpen(dropdown.hidden);
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!menu.contains(event.target)) setOpen(false);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    });
+  })();
+</script>

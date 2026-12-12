@@ -42,4 +42,56 @@ function validateLogin(input) {
   return { value: { identifier, password } };
 }
 
-module.exports = { hasOnlyFields, validateSignup, validateLogin };
+function validateProfileUpdate(input) {
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  const username = typeof input.username === 'string' ? input.username.trim() : '';
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+
+  if (!name || [...name].length > 120 || /[\u0000-\u001f\u007f]/.test(name)) {
+    return { error: 'Enter a name of 1 to 120 characters.' };
+  }
+  if (!USERNAME_PATTERN.test(username)) {
+    return { error: 'Username must be 3 to 30 characters and use letters, numbers, dots, underscores, or hyphens.' };
+  }
+  if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+    return { error: 'Enter a valid email address.' };
+  }
+  return { value: { name, username, email } };
+}
+
+function validatePasswordChange(input) {
+  const currentPassword = typeof input.current_password === 'string' ? input.current_password : '';
+  const newPassword = typeof input.new_password === 'string' ? input.new_password : '';
+  const confirmPassword = typeof input.confirm_password === 'string' ? input.confirm_password : '';
+
+  if (!currentPassword || !newPassword || !confirmPassword) {
+    return { error: 'Enter your current password, new password, and confirmation.' };
+  }
+  if ([...newPassword].length <= 8 || Buffer.byteLength(newPassword, 'utf8') > 72) {
+    return { error: 'Your new password must be more than 8 characters and no more than 72 UTF-8 bytes.' };
+  }
+  if (newPassword !== confirmPassword) {
+    return { error: 'New password and confirmation do not match.' };
+  }
+  return { value: { currentPassword, newPassword } };
+}
+
+function validateTeamInvite(input) {
+  const email = typeof input.invite_email === 'string' ? input.invite_email.trim().toLowerCase() : '';
+  const allowedRoles = ['Admin', 'Editor', 'Viewer'];
+  const role = allowedRoles.includes(input.invite_role) ? input.invite_role : 'Editor';
+
+  if (!email || email.length > 254 || !EMAIL_PATTERN.test(email)) {
+    return { error: 'Enter a valid email address to invite a team member.' };
+  }
+  return { value: { email, role } };
+}
+
+module.exports = {
+  hasOnlyFields,
+  validateSignup,
+  validateLogin,
+  validateProfileUpdate,
+  validatePasswordChange,
+  validateTeamInvite
+};

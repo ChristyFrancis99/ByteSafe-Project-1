@@ -50,33 +50,216 @@
       </div>
     </section>
 
-    <section class="content-section section-width" id="about" aria-labelledby="about-title">
+    <section class="content-section section-width about-section" id="about" aria-labelledby="about-title">
       <div class="section-intro">
         <p class="eyebrow">ABOUT BYTESAFE</p>
         <h2 id="about-title">Your Files. Your Control.</h2>
         <p>ByteSafe helps you create simple file links with clear limits. Here is what this version supports today.</p>
       </div>
       <div class="feature-grid">
-        <article class="feature-card"><span class="feature-number">01</span><h3>Privacy First</h3><p>Share links use random keys and a download limit. Shared files remain on the app host until removed.</p></article>
-        <article class="feature-card"><span class="feature-number">02</span><h3>Account Security</h3><p>Passwords are stored as bcrypt hashes, and account pages use protected server sessions.</p><small>File contents are not encrypted in this version.</small></article>
-        <article class="feature-card"><span class="feature-number">03</span><h3>Limited Sharing</h3><p>Choose between one and ten downloads for a link. Automatic link expiration is not available yet.</p></article>
+        <article class="feature-card feature-card--privacy">
+          <div class="feature-visual" aria-hidden="true">
+            <div class="feature-glow"></div>
+            <svg class="feature-svg" viewBox="0 0 220 170" focusable="false">
+              <defs>
+                <linearGradient id="bs-bubble-grad" x1="25%" y1="12%" x2="85%" y2="92%">
+                  <stop offset="0%" stop-color="#7ca4ff"/>
+                  <stop offset="52%" stop-color="#4574ec"/>
+                  <stop offset="100%" stop-color="#2554d4"/>
+                </linearGradient>
+                <linearGradient id="bs-lock-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#e5eeff"/>
+                </linearGradient>
+                <filter id="bs-soft-shadow" x="-20%" y="-20%" width="140%" height="150%">
+                  <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#1e40af" flood-opacity="0.22"/>
+                </filter>
+              </defs>
+              <circle class="privacy-ring" cx="110" cy="84" r="56" fill="none" stroke="#bfdbfe" stroke-width="2" stroke-dasharray="6 6"/>
+              <circle class="float-dot dot-a" cx="46" cy="48" r="5" fill="#93c5fd"/>
+              <circle class="float-dot dot-b" cx="174" cy="46" r="4" fill="#ff9d82"/>
+              <circle class="float-dot dot-c" cx="178" cy="118" r="6" fill="#dbeafe"/>
+              <g class="privacy-bubble" filter="url(#bs-soft-shadow)">
+                <path d="M110 26c31.5 0 57 24.4 57 54.5S141.5 135 110 135c-9.8 0-19-2.4-27.1-6.5l-21.2 6.8c-2.9.9-5.6-1.8-4.6-4.7l6.6-19.6C56.9 102.3 53 91.8 53 80.5 53 50.4 78.5 26 110 26Z" fill="url(#bs-bubble-grad)"/>
+                <ellipse cx="89" cy="44" rx="22" ry="7" fill="#ffffff" opacity="0.2" transform="rotate(-18 89 44)"/>
+                <g class="lock-group">
+                  <path class="lock-shackle" d="M97 75V64c0-7.2 5.8-13 13-13s13 5.8 13 13v11" fill="none" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round"/>
+                  <rect class="lock-body" x="90" y="72" width="40" height="33" rx="9" fill="url(#bs-lock-grad)"/>
+                  <circle cx="110" cy="85" r="4.2" fill="#2b5ce0"/>
+                  <rect x="108.2" y="87" width="3.6" height="8" rx="1.8" fill="#2b5ce0"/>
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div class="feature-body">
+            <div class="feature-meta">
+              <span class="feature-number">01</span>
+              <span class="feature-tag">Random share keys</span>
+            </div>
+            <h3>Privacy First</h3>
+            <p>Share links use random keys and a download limit. Shared files remain on the app host until removed.</p>
+          </div>
+        </article>
+
+        <article class="feature-card feature-card--security">
+          <div class="feature-visual" aria-hidden="true">
+            <div class="feature-glow"></div>
+            <svg class="feature-svg" viewBox="0 0 220 170" focusable="false">
+              <defs>
+                <linearGradient id="bs-phone-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ff8a6b"/>
+                  <stop offset="55%" stop-color="#6088f2"/>
+                  <stop offset="100%" stop-color="#1e40af"/>
+                </linearGradient>
+                <linearGradient id="bs-shield-orange" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ff8c6d"/>
+                  <stop offset="100%" stop-color="#e85f3b"/>
+                </linearGradient>
+                <filter id="bs-card-shadow" x="-20%" y="-20%" width="140%" height="150%">
+                  <feDropShadow dx="0" dy="10" stdDeviation="7" flood-color="#1e3a8a" flood-opacity="0.18"/>
+                </filter>
+              </defs>
+              <path class="auth-blob auth-blob-left" d="M58 64c-14 2-24 16-20 31 3 12 13 24 26 24h10V64H58Z" fill="#dbeafe"/>
+              <path class="auth-blob auth-blob-right" d="M162 46c15 3 25 18 20 35-4 13-14 27-26 27h-9V46h15Z" fill="#ffe6df"/>
+              <g class="auth-phone" filter="url(#bs-card-shadow)">
+                <rect x="74" y="20" width="72" height="126" rx="14" fill="#1e3a8a"/>
+                <rect x="79" y="25" width="62" height="116" rx="10" fill="url(#bs-phone-grad)"/>
+                <rect x="99" y="29" width="22" height="3.5" rx="1.75" fill="#ffffff" opacity="0.5"/>
+                <circle cx="110" cy="56" r="15" fill="#ffffff" opacity="0.28"/>
+                <circle cx="110" cy="52" r="5.5" fill="#ffffff"/>
+                <path d="M100 66c2.2-4 5.8-6 10-6s7.8 2 10 6" fill="#ffffff"/>
+                <rect x="88" y="80" width="44" height="12" rx="4" fill="#ffffff" opacity="0.92"/>
+                <rect x="93" y="84.5" width="24" height="3" rx="1.5" fill="#93c5fd"/>
+                <rect x="88" y="98" width="44" height="12" rx="4" fill="#ffffff" opacity="0.92"/>
+                <circle class="pw-dot pw-dot-1" cx="96" cy="104" r="2.3" fill="#2563eb"/>
+                <circle class="pw-dot pw-dot-2" cx="104" cy="104" r="2.3" fill="#2563eb"/>
+                <circle class="pw-dot pw-dot-3" cx="112" cy="104" r="2.3" fill="#2563eb"/>
+                <circle class="pw-dot pw-dot-4" cx="120" cy="104" r="2.3" fill="#2563eb"/>
+                <rect x="94" y="118" width="32" height="10" rx="5" fill="#ffffff" opacity="0.3"/>
+              </g>
+              <g class="auth-chip" filter="url(#bs-card-shadow)">
+                <rect x="38" y="88" width="48" height="28" rx="8" fill="#ffffff"/>
+                <circle cx="50" cy="102" r="5" fill="#eff6ff"/>
+                <circle cx="50" cy="102" r="2" fill="#2563eb"/>
+                <rect x="59" y="98" width="20" height="3" rx="1.5" fill="#cbd5e1"/>
+                <rect x="59" y="104" width="14" height="3" rx="1.5" fill="#93c5fd"/>
+              </g>
+              <g class="auth-shield" filter="url(#bs-card-shadow)">
+                <path d="M156 92l18 7v14c0 12-7.8 22-18 26-10.2-4-18-14-18-26V99l18-7Z" fill="url(#bs-shield-orange)"/>
+                <path class="auth-check" d="M148.5 113.5l5.2 5.2 10.3-10.7" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          </div>
+          <div class="feature-body">
+            <div class="feature-meta">
+              <span class="feature-number">02</span>
+              <span class="feature-tag">bcrypt &amp; sessions</span>
+            </div>
+            <h3>Account Security</h3>
+            <p>Passwords are stored as bcrypt hashes, and account pages use protected server sessions.</p>
+            <small class="feature-note">File contents are not encrypted in this version.</small>
+          </div>
+        </article>
+
+        <article class="feature-card feature-card--limits">
+          <div class="feature-visual" aria-hidden="true">
+            <div class="feature-glow"></div>
+            <svg class="feature-svg" viewBox="0 0 220 170" focusable="false">
+              <defs>
+                <linearGradient id="bs-folder-back" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#3b82f6"/>
+                  <stop offset="100%" stop-color="#1e40af"/>
+                </linearGradient>
+                <linearGradient id="bs-folder-front" x1="0%" y1="0%" x2="85%" y2="100%">
+                  <stop offset="0%" stop-color="#7dd3fc"/>
+                  <stop offset="48%" stop-color="#3b82f6"/>
+                  <stop offset="100%" stop-color="#1d4ed8"/>
+                </linearGradient>
+                <linearGradient id="bs-shield-frost" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#dbeafe"/>
+                </linearGradient>
+                <filter id="bs-folder-shadow" x="-20%" y="-20%" width="140%" height="150%">
+                  <feDropShadow dx="0" dy="10" stdDeviation="7" flood-color="#1e40af" flood-opacity="0.2"/>
+                </filter>
+              </defs>
+              <g class="folder-group" filter="url(#bs-folder-shadow)">
+                <path d="M58 42h34c4 0 7.4 2.3 9.2 5.7l3 5.3h58c6.6 0 12 5.4 12 12v62c0 6.6-5.4 12-12 12H58c-6.6 0-12-5.4-12-12V54c0-6.6 5.4-12 12-12Z" fill="url(#bs-folder-back)"/>
+                <g class="folder-sheet-back">
+                  <rect x="64" y="47" width="96" height="62" rx="6" fill="#eff6ff"/>
+                </g>
+                <g class="folder-sheet-front">
+                  <rect x="70" y="38" width="84" height="68" rx="6" fill="#ffffff"/>
+                  <rect x="82" y="50" width="38" height="4" rx="2" fill="#93c5fd"/>
+                  <rect x="82" y="59" width="56" height="3.5" rx="1.75" fill="#dbeafe"/>
+                  <rect x="82" y="67" width="46" height="3.5" rx="1.75" fill="#dbeafe"/>
+                </g>
+                <path class="folder-front" d="M46 72c0-6.6 5.4-12 12-12h104c6.6 0 12 5.4 12 12l-4 55c-.5 6.6-6 12-12.6 12H62.6c-6.6 0-12.1-5.4-12.6-12L46 72Z" fill="url(#bs-folder-front)"/>
+              </g>
+              <g class="limit-shield" filter="url(#bs-folder-shadow)">
+                <path d="M54 88l22 8.5v16.5c0 14.5-9.5 26.5-22 31.5-12.5-5-22-17-22-31.5V96.5L54 88Z" fill="url(#bs-shield-frost)" stroke="#93c5fd" stroke-width="1.5"/>
+                <path d="M45 113.5l6.2 6.2 12.3-12.7" fill="none" stroke="#2563eb" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+              <g class="limit-badge" filter="url(#bs-folder-shadow)">
+                <rect x="134" y="28" width="54" height="26" rx="13" fill="#ff714b"/>
+                <text x="161" y="45" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700" font-family="Segoe UI, Arial, sans-serif">1–10x</text>
+              </g>
+            </svg>
+          </div>
+          <div class="feature-body">
+            <div class="feature-meta">
+              <span class="feature-number">03</span>
+              <span class="feature-tag">1–10 downloads</span>
+            </div>
+            <h3>Limited Sharing</h3>
+            <p>Choose between one and ten downloads for a link. Automatic link expiration is not available yet.</p>
+          </div>
+        </article>
       </div>
     </section>
 
     <section class="content-section steps-section" id="how-it-works" aria-labelledby="steps-title">
-      <div class="section-width">
-        <div class="section-intro">
-          <p class="eyebrow">HOW IT WORKS</p>
+      <div class="section-width steps-split">
+        <div class="steps-intro-col">
+          <span class="steps-pill">How it works?</span>
           <h2 id="steps-title">How It Works</h2>
-          <p>Four steps using the transfer features available in ByteSafe today.</p>
+          <p class="steps-lead">Four steps using the transfer features available in ByteSafe today.</p>
+          <p class="implementation-note">Encryption, device-side decryption, peer-to-peer transfer, and automatic expiration are not implemented yet.</p>
+          <div class="steps-intro-actions">
+            <a class="button button-orange button-small" href="<%= currentUser ? '/dashboard' : '/signup' %>"><%= currentUser ? 'Open dashboard' : 'Get Started' %></a>
+          </div>
         </div>
-        <ol class="steps-grid">
-          <li><span>01</span><h3>Select files</h3><p>Choose a file from your device, up to 50 MB.</p></li>
-          <li><span>02</span><h3>Set a limit</h3><p>Choose how many downloads the share link allows.</p></li>
-          <li><span>03</span><h3>Share the link</h3><p>ByteSafe stores the file on the app host and creates a random share key.</p></li>
-          <li><span>04</span><h3>Recipient downloads</h3><p>The recipient opens the link and downloads the file from the app host.</p></li>
+
+        <ol class="steps-timeline" data-current-step="0" aria-label="Transfer workflow steps">
+          <li class="timeline-item is-current" data-step="1">
+            <button type="button" class="timeline-node" aria-pressed="true" aria-label="Step 1: Select files">1</button>
+            <div class="timeline-card" data-step-card="0">
+              <h3 class="timeline-card-title">Select files</h3>
+              <p class="timeline-card-desc">Choose a file from your device, up to 50 MB.</p>
+            </div>
+          </li>
+          <li class="timeline-item" data-step="2">
+            <button type="button" class="timeline-node" aria-pressed="false" aria-label="Step 2: Set a limit">2</button>
+            <div class="timeline-card" data-step-card="1">
+              <h3 class="timeline-card-title">Set a limit</h3>
+              <p class="timeline-card-desc">Choose how many downloads the share link allows.</p>
+            </div>
+          </li>
+          <li class="timeline-item" data-step="3">
+            <button type="button" class="timeline-node" aria-pressed="false" aria-label="Step 3: Share the link">3</button>
+            <div class="timeline-card" data-step-card="2">
+              <h3 class="timeline-card-title">Share the link</h3>
+              <p class="timeline-card-desc">ByteSafe stores the file on the app host and creates a random share key.</p>
+            </div>
+          </li>
+          <li class="timeline-item" data-step="4">
+            <button type="button" class="timeline-node" aria-pressed="false" aria-label="Step 4: Recipient downloads">4</button>
+            <div class="timeline-card" data-step-card="3">
+              <h3 class="timeline-card-title">Recipient downloads</h3>
+              <p class="timeline-card-desc">The recipient opens the link and downloads the file from the app host.</p>
+            </div>
+          </li>
         </ol>
-        <p class="implementation-note">Encryption, device-side decryption, peer-to-peer transfer, and automatic expiration are not implemented yet.</p>
       </div>
     </section>
 
@@ -90,15 +273,13 @@
 
   <footer class="site-footer home-footer">
     <div class="section-width footer-inner">
-      <div class="footer-kicker">BYTE SAFE · NAVIGATION</div>
       <div class="footer-columns">
         <nav aria-label="Explore ByteSafe"><h2>Explore</h2><a href="#home">Home</a><a href="#about">About</a><a href="#how-it-works">How it works</a></nav>
-        <nav aria-label="Your account"><h2>Your account</h2><a href="/login">Log in</a><a href="/signup">Create an account</a></nav>
         <div class="footer-about"><h2>File sharing, made clear.</h2><p>Create a share link with a download limit and keep track of the files you share.</p></div>
-        <div class="footer-cta"><p>Ready to share a file?</p><a class="footer-cta-link" href="<%= currentUser ? '/dashboard' : '/signup' %>"><%= currentUser ? 'Open your dashboard' : 'Get started' %><span aria-hidden="true">↗</span></a></div>
+        <div class="footer-cta"><p>Ready to connect</p><a class="footer-cta-link" href="<%= currentUser ? '/dashboard' : '/signup' %>">Get Started<span aria-hidden="true">↗</span></a></div>
       </div>
       <div class="footer-wordmark" aria-label="ByteSafe">BYTESAFE</div>
-      <div class="footer-bottom"><span>© <%= new Date().getFullYear() %> ByteSafe</span><span>Share files with clarity.</span><a href="#home">Back to top ↑</a></div>
+      <div class="footer-bottom"><span><%= new Date().getFullYear() %> ByteSafe</span><a href="#home">Back to Top ↑</a></div>
     </div>
   </footer>
   <script nonce="<%= cspNonce %>">
@@ -161,6 +342,126 @@
       window.addEventListener('load', syncIndicator, { once: true });
       if (desktopNav && 'ResizeObserver' in window) {
         new ResizeObserver(syncIndicator).observe(desktopNav);
+      }
+
+      const featureGrid = document.querySelector('.about-section .feature-grid');
+      const featureCards = featureGrid ? Array.from(featureGrid.querySelectorAll('.feature-card')) : [];
+      if (featureCards.length) {
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reducedMotion && 'IntersectionObserver' in window) {
+          featureGrid.classList.add('is-reveal-ready');
+          const cardObserver = new IntersectionObserver((entries, observer) => {
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            });
+          }, { threshold: 0.16 });
+          featureCards.forEach((card) => cardObserver.observe(card));
+        } else {
+          featureCards.forEach((card) => card.classList.add('is-visible'));
+        }
+      }
+
+      const timeline = document.querySelector('.steps-timeline');
+      if (timeline) {
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const items = Array.from(timeline.querySelectorAll('.timeline-item'));
+        let currentIndex = 0;
+        let isHovered = false;
+        let isInView = false;
+        let stepTimeout = null;
+
+        const applyTimelineStep = (index) => {
+          currentIndex = ((index % items.length) + items.length) % items.length;
+          timeline.dataset.currentStep = String(currentIndex);
+          items.forEach((item, idx) => {
+            const isCurrent = idx === currentIndex;
+            const isPassed = idx < currentIndex;
+            const isConnected = idx < currentIndex;
+            item.classList.toggle('is-current', isCurrent);
+            item.classList.toggle('is-passed', isPassed);
+            item.classList.toggle('is-connected', isConnected);
+            const btn = item.querySelector('.timeline-node');
+            if (btn) btn.setAttribute('aria-pressed', isCurrent ? 'true' : 'false');
+          });
+        };
+
+        const stopAutoStep = () => {
+          if (stepTimeout) {
+            clearTimeout(stepTimeout);
+            stepTimeout = null;
+          }
+        };
+
+        const scheduleNextStep = (delayMs) => {
+          stopAutoStep();
+          if (reducedMotion || isHovered || !isInView) return;
+          stepTimeout = setTimeout(() => {
+            applyTimelineStep(currentIndex + 1);
+            scheduleNextStep(2100);
+          }, delayMs);
+        };
+
+        items.forEach((item, idx) => {
+          const nodeBtn = item.querySelector('.timeline-node');
+          const cardEl = item.querySelector('.timeline-card');
+
+          item.addEventListener('pointerenter', (event) => {
+            if (event.pointerType !== 'mouse') return;
+            isHovered = true;
+            stopAutoStep();
+            applyTimelineStep(idx);
+          });
+
+          if (nodeBtn) {
+            nodeBtn.addEventListener('focus', () => {
+              isHovered = true;
+              stopAutoStep();
+              applyTimelineStep(idx);
+            });
+            nodeBtn.addEventListener('click', () => {
+              applyTimelineStep(idx);
+              if (!isHovered) scheduleNextStep(2600);
+            });
+          }
+
+          if (cardEl) {
+            cardEl.addEventListener('click', () => {
+              applyTimelineStep(idx);
+              if (!isHovered) scheduleNextStep(2600);
+            });
+          }
+        });
+
+        timeline.addEventListener('pointerleave', (event) => {
+          if (event.pointerType !== 'mouse') return;
+          isHovered = false;
+          scheduleNextStep(1400);
+        });
+
+        timeline.addEventListener('focusout', (event) => {
+          if (!timeline.contains(event.relatedTarget)) {
+            isHovered = false;
+            scheduleNextStep(1400);
+          }
+        });
+
+        if ('IntersectionObserver' in window) {
+          const timelineObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+              isInView = entry.isIntersecting;
+              if (isInView) scheduleNextStep(950);
+              else stopAutoStep();
+            });
+          }, { threshold: 0.05 });
+          timelineObserver.observe(timeline);
+        } else {
+          isInView = true;
+          scheduleNextStep(950);
+        }
+
+        applyTimelineStep(0);
       }
     })();
   </script>

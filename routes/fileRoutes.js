@@ -3,6 +3,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const fileController = require('../controllers/fileController');
+const settingsController = require('../controllers/settingsController');
 const { hasOnlyFields } = require('../utils/validation');
 
 const router = express.Router();
@@ -24,7 +25,10 @@ router.get('/dashboard/my-files', requireLogin, (req, res) => fileController.ren
 router.get('/dashboard/shared-files', requireLogin, (req, res) => fileController.renderHome(req, res, 'shared-files'));
 router.get('/dashboard/received-files', requireLogin, (req, res) => fileController.renderUnavailableDashboard(req, res, 'received-files'));
 router.get('/dashboard/downloads', requireLogin, (req, res) => fileController.renderUnavailableDashboard(req, res, 'downloads'));
-router.get('/dashboard/settings', requireLogin, (req, res) => fileController.renderUnavailableDashboard(req, res, 'settings'));
+router.get('/dashboard/settings', requireLogin, settingsController.renderSettings);
+router.post('/dashboard/settings', requireLogin, settingsController.updateSettings);
+router.post('/dashboard/settings/team/invite', requireLogin, settingsController.inviteTeamMember);
+router.post('/dashboard/settings/team/remove', requireLogin, settingsController.removeTeamMember);
 router.get('/upload', (req, res) => res.redirect('/dashboard#upload'));
 router.get('/download', (req, res) => res.redirect('/dashboard#download'));
 
