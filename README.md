@@ -80,6 +80,8 @@ Copy `.env.example` to `.env`, then set the database password and a private sess
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
+To enable Google login and signup, create an OAuth 2.0 Web application client in Google Cloud Console. Add the exact value of `GOOGLE_CALLBACK_URL` (for local development, `http://localhost:3000/auth/google/callback`) as an authorized redirect URI, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. Until configured, selecting Google sign-in displays a setup message. Verified Google email addresses sign into the matching local account or create a new account automatically.
+
 PowerShell users can copy the template with:
 
 ```powershell
@@ -109,16 +111,16 @@ Open [http://localhost:3000](http://localhost:3000). Use `npm start` to run with
 
 ### Upload and share a file
 
-1. In the dashboard, choose a file from your device. Files must be 50 MB or smaller.
+1. Open the **Upload** section, enter a share name and optional description, then choose one file. Any file type is accepted, up to 50 MB.
 2. Choose how many downloads the share link allows, from one to ten.
-3. Submit the upload form. ByteSafe stores the file on the app host and displays the generated share link.
+3. Submit the upload form. ByteSafe shows upload progress, stores the file on the app host, and displays the generated share link.
 4. Copy the link and send it to the intended recipient. Anyone with the link can use it while its download limit remains.
-5. Find your uploads in **My Files** or **Shared Files**. Supported image, audio, video, and PDF files can be previewed by their owner.
+5. Search your recent shares or copy a share link from the dashboard’s Recent Activity panel.
 
 ### Download a shared file
 
-1. Open the share link you received. You do not need a ByteSafe account to download.
-2. Check the file details and use the download control on the share page.
+1. Open the **Download** section and enter the transfer ID, or open the share link you received. You do not need a ByteSafe account to use the share link.
+2. Review the file details and start the download. Dashboard downloads show progress and save the original file to your device.
 3. The link stops providing downloads once its configured download limit has been reached.
 
 If a link is unavailable, it may be invalid or its download limit may have been used up. Links do not currently have automatic expiration. Shared files are stored on the app host without file-content encryption, so only share files you are comfortable storing in this way.
@@ -132,11 +134,7 @@ If a link is unavailable, it may be invalid or its download limit may have been 
 | `/login` | Sign in with email or username | Public |
 | `/logout` | Sign out | Signed-in user, POST |
 | `/dashboard` | File upload and dashboard | Signed-in user |
-| `/dashboard/my-files` | Owned files | Signed-in user |
-| `/dashboard/shared-files` | Shared files | Signed-in user |
-| `/dashboard/received-files` | Placeholder; receiving history is not implemented | Signed-in user |
-| `/dashboard/downloads` | Placeholder; download history is not implemented | Signed-in user |
-| `/dashboard/settings` | Placeholder; account editing is not implemented | Signed-in user |
+| `/dashboard/settings` | Profile, team, and password settings | Signed-in user |
 | `/?key=…` | Open a share link | Public |
 | `/preview/:key` | Preview an owned file | Signed-in user |
 

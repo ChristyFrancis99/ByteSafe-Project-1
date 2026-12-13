@@ -1,13 +1,17 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff"><title>Create account · ByteSafe</title><link rel="stylesheet" href="/css/auth.css"></head>
-<body>
+<body class="signup-page">
   <header class="auth-header"><a class="auth-brand" href="/">ByteSafe</a></header>
-  <main class="auth-main">
-    <section class="auth-card" aria-labelledby="auth-title">
+  <main class="auth-main auth-page-main">
+    <div class="auth-layout">
+      <section class="auth-card auth-panel" aria-labelledby="auth-title">
+      <div class="mobile-brand"><span class="brand-mark" aria-hidden="true">B</span> ByteSafe</div>
       <h1 id="auth-title">Create Your Account</h1>
       <p class="auth-intro">Get started with file sharing and download limits.</p>
       <% if (error) { %><p class="form-message" role="alert"><%= error %></p><% } %>
+      <a class="google-signin" href="/auth/google"><span class="google-mark" aria-hidden="true">G</span>Sign up with Google</a>
+      <div class="auth-divider" role="presentation"><span>or create an account with email</span></div>
       <form class="auth-form" action="/signup" method="POST">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <label for="name">Full Name</label>
@@ -24,7 +28,8 @@
       </form>
       <p class="auth-switch">Already have an account? <a href="/login">Log in</a></p>
       <a class="auth-home-link" href="/">Back to Home</a>
-    </section>
+      </section>
+    </div>
   </main>
   <footer class="auth-footer">ByteSafe · Private, secure and simple file sharing.</footer>
   <script nonce="<%= cspNonce %>">

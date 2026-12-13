@@ -13,6 +13,8 @@
 
     <main class="workspace">
       <section class="settings-shell" aria-label="Settings">
+        <div class="settings-layout">
+        <a class="settings-back-link" href="/dashboard"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m0 0 6 6m-6-6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Back to dashboard</a>
         <form class="settings-single-section" action="/dashboard/settings" method="POST">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button type="submit" hidden tabindex="-1" aria-hidden="true">Save</button>
@@ -21,7 +23,11 @@
             <div class="settings-alert settings-alert--error" role="alert"><%= error %></div>
           <% } %>
           <% if (message) { %>
-            <div class="settings-alert settings-alert--success" role="status"><%= message %></div>
+            <div class="settings-toast" role="status" aria-live="polite">
+              <span class="settings-toast-icon" aria-hidden="true">✓</span>
+              <span class="settings-toast-message"><%= message %></span>
+              <button class="settings-toast-close" type="button" aria-label="Dismiss notification">×</button>
+            </div>
           <% } %>
 
           <div class="settings-group-header settings-group-header--first">
@@ -208,9 +214,17 @@
 
           <div class="settings-footer">
             <a class="button button-outline" href="/dashboard">Cancel</a>
-            <button class="button button-primary" type="submit">Save changes</button>
+            <button class="button button-primary" id="settings-footer-save" type="submit">Save changes</button>
           </div>
         </form>
+        </div>
+        <div class="settings-save-pop" id="settings-save-pop" role="status" aria-live="polite" hidden>
+          <span class="settings-save-copy"><strong>Careful — you have unsaved changes!</strong><span>Save your updates before leaving settings.</span></span>
+          <div class="settings-save-actions">
+            <button class="settings-save-reset" id="settings-save-reset" type="button">Reset</button>
+            <button class="settings-save-action" id="settings-save-action" type="button">Save Changes</button>
+          </div>
+        </div>
       </section>
 
       <footer class="dashboard-footer">
@@ -220,5 +234,45 @@
       </footer>
     </main>
   </div>
+  <script nonce="<%= cspNonce %>">
+    const settingsForm = document.querySelector('.settings-single-section');
+    const savePop = document.getElementById('settings-save-pop');
+    const saveAction = document.getElementById('settings-save-action');
+    const resetAction = document.getElementById('settings-save-reset');
+    const footerSave = document.getElementById('settings-footer-save');
+    const trackedFields = ['settings-name', 'settings-username', 'settings-email', 'current-password', 'new-password', 'confirm-password']
+      .map((id) => document.getElementById(id));
+    const initialValues = trackedFields.map((field) => field.value);
+
+    function updateSavePop() {
+      const dirty = trackedFields.some((field, index) => field.value !== initialValues[index]);
+      savePop.hidden = !dirty;
+    }
+
+    trackedFields.forEach((field) => {
+      field.addEventListener('input', updateSavePop);
+      field.addEventListener('change', updateSavePop);
+    });
+
+    saveAction.addEventListener('click', () => settingsForm.requestSubmit(footerSave));
+    resetAction.addEventListener('click', () => {
+      trackedFields.forEach((field, index) => {
+        field.value = initialValues[index];
+      });
+      updateSavePop();
+    });
+    settingsForm.addEventListener('submit', (event) => {
+      if (event.submitter !== footerSave) return;
+      saveAction.disabled = true;
+      saveAction.innerHTML = 'Saving…';
+    });
+
+    const toast = document.querySelector('.settings-toast');
+    if (toast) {
+      const dismissToast = () => toast.classList.add('settings-toast--dismissed');
+      toast.querySelector('.settings-toast-close').addEventListener('click', dismissToast);
+      window.setTimeout(dismissToast, 4500);
+    }
+  </script>
 </body>
 </html>

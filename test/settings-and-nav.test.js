@@ -46,7 +46,7 @@ test('settings validators enforce profile, team invite, and >8 character passwor
   assert.ok(validateTeamInvite({ invite_email: 'not-an-email', invite_role: 'Editor' }).error);
 });
 
-test('dashboard renders top navbar with My Files, Shared Files, Received Files, Downloads and user dropdown', async () => {
+test('dashboard header keeps search and profile controls without the file navigation links', async () => {
   const html = await ejs.renderFile(path.join(viewsDir, 'index.ejs'), {
     activePage: 'dashboard',
     shareKey: null,
@@ -60,10 +60,8 @@ test('dashboard renders top navbar with My Files, Shared Files, Received Files, 
 
   assert.doesNotMatch(html, /class="sidebar"/);
   assert.match(html, /class="site-header dashboard-header"/);
-  assert.match(html, /href="\/dashboard\/my-files">My Files<\/a>/);
-  assert.match(html, /href="\/dashboard\/shared-files">Shared Files<\/a>/);
-  assert.match(html, /href="\/dashboard\/received-files">Received Files<\/a>/);
-  assert.match(html, /href="\/dashboard\/downloads">Downloads<\/a>/);
+  assert.match(html, /dashboard-header-search/);
+  assert.doesNotMatch(html, /My Files|Shared Files|Received Files|Downloads/);
   assert.match(html, /id="user-menu-dropdown"[\s\S]*href="\/dashboard\/settings"[^>]*>Settings<\/a>[\s\S]*Logout<\/button>/);
 });
 

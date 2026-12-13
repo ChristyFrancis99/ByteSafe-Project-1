@@ -21,19 +21,15 @@ const requireLogin = (req, res, next) => {
 };
 
 router.get('/dashboard', requireLogin, (req, res) => fileController.renderHome(req, res));
-router.get('/dashboard/my-files', requireLogin, (req, res) => fileController.renderHome(req, res, 'my-files'));
-router.get('/dashboard/shared-files', requireLogin, (req, res) => fileController.renderHome(req, res, 'shared-files'));
-router.get('/dashboard/received-files', requireLogin, (req, res) => fileController.renderUnavailableDashboard(req, res, 'received-files'));
-router.get('/dashboard/downloads', requireLogin, (req, res) => fileController.renderUnavailableDashboard(req, res, 'downloads'));
 router.get('/dashboard/settings', requireLogin, settingsController.renderSettings);
 router.post('/dashboard/settings', requireLogin, settingsController.updateSettings);
 router.post('/dashboard/settings/team/invite', requireLogin, settingsController.inviteTeamMember);
 router.post('/dashboard/settings/team/remove', requireLogin, settingsController.removeTeamMember);
-router.get('/upload', (req, res) => res.redirect('/dashboard#upload'));
-router.get('/download', (req, res) => res.redirect('/dashboard#download'));
+router.get('/upload', (req, res) => res.redirect('/dashboard#upload-workspace'));
+router.get('/download', (req, res) => res.redirect('/dashboard#download-workspace'));
 
 router.post('/upload', requireLogin, upload.single('file'), (req, res, next) => {
-  if (!hasOnlyFields(req.body, ['_csrf', 'limit'])) {
+  if (!hasOnlyFields(req.body, ['_csrf', 'limit', 'name', 'description'])) {
     if (req.file) fs.unlink(req.file.path, () => {});
     return res.status(400).render('error', { error: 'The submitted form contains unexpected fields.' });
   }

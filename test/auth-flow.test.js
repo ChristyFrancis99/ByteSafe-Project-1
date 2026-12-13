@@ -90,7 +90,7 @@ test('registration, CSRF, login, session renewal, logout, headers, and rate limi
   const registeredDashboard = await fetch(`${base}/dashboard`, { headers: { cookie: registeredCookie } });
   assert.equal(registeredDashboard.status, 200);
   const registeredToken = tokenFrom(await registeredDashboard.text());
-  for (const route of ['/dashboard/my-files', '/dashboard/shared-files', '/dashboard/received-files', '/dashboard/downloads', '/dashboard/settings']) {
+  for (const route of ['/dashboard/settings']) {
     const page = await fetch(`${base}${route}`, { headers: { cookie: registeredCookie } });
     assert.equal(page.status, 200, `${route} is available to an authenticated user`);
   }
@@ -133,7 +133,7 @@ test('registration, CSRF, login, session renewal, logout, headers, and rate limi
   const afterLogout = await fetch(`${base}/dashboard`, { headers: { cookie: loggedInCookie }, redirect: 'manual' });
   assert.equal(afterLogout.status, 302);
 
-  for (const route of ['/dashboard', '/dashboard/my-files', '/dashboard/shared-files', '/dashboard/received-files', '/dashboard/downloads', '/dashboard/settings']) {
+  for (const route of ['/dashboard', '/dashboard/settings']) {
     const page = await fetch(`${base}${route}`, { headers: { cookie: loggedInCookie }, redirect: 'manual' });
     assert.equal(page.status, 302, `${route} remains protected after logout`);
   }

@@ -15,7 +15,9 @@
         <h1><%= status === 'available' ? 'Your file is ready' : 'Download limit reached' %></h1>
         <p><%= status === 'available' ? 'Review the file details before downloading.' : 'This share has no downloads remaining.' %></p>
         <dl class="share-details">
-          <div><dt>File name</dt><dd><%= share.name %></dd></div>
+          <div><dt>Share name</dt><dd><%= share.name %></dd></div>
+          <% if (share.fileName !== share.name) { %><div><dt>File name</dt><dd><%= share.fileName %></dd></div><% } %>
+          <% if (share.description) { %><div><dt>Description</dt><dd><%= share.description %></dd></div><% } %>
           <div><dt>Type</dt><dd><%= share.type %></dd></div>
           <div><dt>Size</dt><dd><%= share.sizeLabel %></dd></div>
           <div><dt>Downloads remaining</dt><dd><%= share.remainingDownloads %></dd></div>

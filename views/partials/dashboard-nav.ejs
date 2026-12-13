@@ -1,13 +1,10 @@
 <header class="site-header dashboard-header">
-  <div class="site-nav-wrap">
+  <div class="site-nav-wrap <%= activePage === 'dashboard' ? 'site-nav-wrap--dashboard' : '' %>">
     <a class="wordmark" href="/dashboard" aria-label="ByteSafe dashboard home">ByteSafe</a>
 
-    <nav class="desktop-nav" aria-label="Dashboard navigation">
-      <a class="<%= activePage === 'my-files' ? 'nav-current' : '' %>" href="/dashboard/my-files" <%= activePage === 'my-files' ? 'aria-current="page"' : '' %>>My Files</a>
-      <a class="<%= activePage === 'shared-files' ? 'nav-current' : '' %>" href="/dashboard/shared-files" <%= activePage === 'shared-files' ? 'aria-current="page"' : '' %>>Shared Files</a>
-      <a class="<%= activePage === 'received-files' ? 'nav-current' : '' %>" href="/dashboard/received-files" <%= activePage === 'received-files' ? 'aria-current="page"' : '' %>>Received Files</a>
-      <a class="<%= activePage === 'downloads' ? 'nav-current' : '' %>" href="/dashboard/downloads" <%= activePage === 'downloads' ? 'aria-current="page"' : '' %>>Downloads</a>
-    </nav>
+    <% if (activePage === 'dashboard') { %>
+      <label class="search-box dashboard-header-search" for="file-search"><span aria-hidden="true">⌕</span><input id="file-search" type="search" placeholder="Search recent shares..." autocomplete="off"></label>
+    <% } %>
 
     <div class="desktop-actions">
       <div class="user-menu" id="user-menu">
@@ -30,17 +27,6 @@
           </form>
         </div>
       </div>
-
-      <details class="mobile-nav">
-        <summary aria-label="Open navigation">Menu</summary>
-        <nav aria-label="Mobile dashboard navigation">
-          <a class="<%= activePage === 'dashboard' ? 'nav-current' : '' %>" href="/dashboard">Dashboard</a>
-          <a class="<%= activePage === 'my-files' ? 'nav-current' : '' %>" href="/dashboard/my-files">My Files</a>
-          <a class="<%= activePage === 'shared-files' ? 'nav-current' : '' %>" href="/dashboard/shared-files">Shared Files</a>
-          <a class="<%= activePage === 'received-files' ? 'nav-current' : '' %>" href="/dashboard/received-files">Received Files</a>
-          <a class="<%= activePage === 'downloads' ? 'nav-current' : '' %>" href="/dashboard/downloads">Downloads</a>
-        </nav>
-      </details>
     </div>
   </div>
 </header>

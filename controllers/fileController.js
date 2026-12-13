@@ -70,7 +70,8 @@ function getOwnedShares(userId) {
       const stats = fs.statSync(filePath);
       return {
         key,
-        name: path.basename(String(share.originalName || 'Shared file')),
+        name: path.basename(String(share.displayName || share.originalName || 'Shared file')),
+        description: typeof share.description === 'string' ? share.description : '',
         size: stats.size,
         sizeLabel: formatFileSize(stats.size),
         createdAt: share.createdAt,
@@ -84,19 +85,15 @@ function getOwnedShares(userId) {
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
-exports.renderHome = (req, res, activePage = 'dashboard') => {
+exports.renderHome = (req, res) => {
   const shares = req.session.user ? getOwnedShares(req.session.user.id) : [];
-  const counts = Object.fromEntries(['image', 'video', 'audio', 'document', 'other'].map((category) => [
-    category, shares.filter((share) => share.category === category).length
-  ]));
   const requestedKey = typeof req.query.key === 'string' ? req.query.key : null;
   const shareKey = requestedKey && shares.some((share) => share.key === requestedKey) ? requestedKey : null;
   res.render('index', {
-    activePage,
+    activePage: 'dashboard',
     shareKey,
     message: typeof req.query.message === 'string' ? req.query.message : null,
-    shares,
-    counts
+    shares
   });
 };
 
@@ -115,7 +112,9 @@ exports.renderShare = (req, res) => {
   const remainingDownloads = Number(share.remainingDownloads) || 0;
   const result = {
     key,
-    name: path.basename(String(share.originalName || 'Shared file')),
+    name: path.basename(String(share.displayName || share.originalName || 'Shared file')),
+    fileName: path.basename(String(share.originalName || 'Shared file')),
+    description: typeof share.description === 'string' ? share.description : '',
     type: extension ? extension.slice(1).toUpperCase() : 'FILE',
     sizeLabel: formatFileSize(stats.size),
     remainingDownloads
@@ -124,32 +123,13 @@ exports.renderShare = (req, res) => {
   return res.status(status === 'available' ? 200 : 410).render('share', { share: result, status });
 };
 
-exports.renderUnavailableDashboard = (req, res, page) => {
-  const content = {
-    'received-files': {
-      title: 'Received Files',
-      description: 'This version does not keep a history of files received on this device.',
-      note: 'Files you download are saved by your browser. ByteSafe does not record a recipient history.'
-    },
-    downloads: {
-      title: 'Downloads',
-      description: 'Download history and active transfer tracking are not available in this version.',
-      note: 'Use a valid share link on the home page to download a file.'
-    },
-    settings: {
-      title: 'Settings',
-      description: 'Your account information is shown below. Editing account details and password changes are not available yet.',
-      note: 'Sessions expire after 30 minutes of inactivity.'
-    }
-  }[page];
-  res.render('dashboard-empty', { activePage: page, ...content });
-};
-
 exports.uploadFile = (req, res) => {
   const file = req.file;
   const requestedLimit = typeof req.body.limit === 'string' && /^[1-9]$|^10$/.test(req.body.limit)
     ? Number(req.body.limit)
     : NaN;
+  const displayName = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+  const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
 
   if (!file) {
     return res.redirect('/dashboard?message=' + encodeURIComponent('Choose a file to upload.'));
@@ -160,11 +140,22 @@ exports.uploadFile = (req, res) => {
     return res.redirect('/dashboard?message=' + encodeURIComponent(`Choose a download limit from 1 to ${MAX_DOWNLOAD_LIMIT}.`));
   }
 
+  if (!displayName || [...displayName].length > 100 || /[\\/\u0000-\u001f\u007f]/.test(displayName)) {
+    fs.unlink(file.path, () => {});
+    return res.redirect('/dashboard?message=' + encodeURIComponent('Enter a share name of up to 100 characters.'));
+  }
+  if ([...description].length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(description)) {
+    fs.unlink(file.path, () => {});
+    return res.redirect('/dashboard?message=' + encodeURIComponent('Keep the description under 500 characters.'));
+  }
+
   const key = crypto.randomBytes(24).toString('base64url');
   const shares = readShares();
   shares[key] = {
     storedName: path.basename(file.filename),
     originalName: path.basename(file.originalname),
+    displayName,
+    description,
     remainingDownloads: requestedLimit,
     createdAt: new Date().toISOString(),
     ownerId: String(req.session.user.id)
@@ -210,19 +201,23 @@ exports.downloadFile = (req, res) => {
   const key = typeof req.body.secure_key === 'string' ? req.body.secure_key.trim() : '';
   const shares = readShares();
   const share = shares[key];
+  const failDownload = (message, statusCode = 400) => {
+    if (req.xhr) return res.status(statusCode).json({ error: message });
+    return res.redirect('/?message=' + encodeURIComponent(message));
+  };
 
   if (!share) {
-    return res.redirect('/?message=' + encodeURIComponent('No file was found for that share key.'));
+    return failDownload('No file was found for that transfer ID.', 404);
   }
   if (share.remainingDownloads < 1) {
-    return res.redirect('/?message=' + encodeURIComponent('This share has reached its download limit.'));
+    return failDownload('This share has reached its download limit.', 410);
   }
 
   const filePath = path.join(uploadDirectory, path.basename(share.storedName));
   if (!fs.existsSync(filePath)) {
     delete shares[key];
     writeShares(shares);
-    return res.redirect('/?message=' + encodeURIComponent('The file is no longer available on this computer.'));
+    return failDownload('The file is no longer available on this computer.', 404);
   }
 
   // Save the count before sending the response so later requests see the updated limit.
@@ -231,12 +226,12 @@ exports.downloadFile = (req, res) => {
     writeShares(shares);
   } catch (error) {
     console.error('Could not update download count:', error.message);
-    return res.redirect('/?message=' + encodeURIComponent('The download could not be started. Please try again.'));
+    return failDownload('The download could not be started. Please try again.', 500);
   }
 
   res.download(filePath, share.originalName, (error) => {
     if (error && !res.headersSent) {
-      res.redirect('/?message=' + encodeURIComponent('The file could not be sent.'));
+      failDownload('The file could not be sent.', 500);
     }
   });
 };
