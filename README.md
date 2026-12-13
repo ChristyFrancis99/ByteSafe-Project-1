@@ -1,62 +1,39 @@
 # ByteSafe
 
-ByteSafe is a Node.js and Express file-sharing app. Signed-in users can upload files, set a download limit, and share a link with a recipient.
+ByteSafe is a file sharing web app built with Node.js, Express, EJS, and MySQL. A signed-in user can upload a file, set a download limit, and share a link with a recipient.
 
-## Contents
+> **Current storage model:** uploaded files and share records are stored on the app host. File contents are not encrypted in the current upload/download flow.
 
-- [What it does](#what-it-does)
-- [Project layout](#project-layout)
-- [Requirements](#requirements)
-- [Run locally](#run-locally)
-- [Use ByteSafe](#use-bytesafe)
-- [Routes](#routes)
-- [Security and current limitations](#security-and-current-limitations)
-- [Tests](#tests)
+## Features
 
-## What it does
+- Account signup and login with email or username
+- Optional Google OAuth sign-in
+- Dashboard upload for one file up to 50 MB
+- Share names, descriptions, and download limits from 1 to 10
+- Share links that recipients can open without an account
+- Dashboard download by transfer ID or share key, with progress feedback
+- Owner previews for supported image, audio, video, and PDF files
+- Profile, team, and password settings
+- MySQL-backed account and session storage
 
-- Creates accounts and signs users in.
-- Lets signed-in users upload files up to 50 MB and choose a limit of one to ten downloads.
-- Creates a share link that a recipient can open without an account.
-- Provides previews for supported image, audio, video, and PDF files to the file owner.
-- Keeps account sessions in MySQL.
-
-## Project layout
-
-Files are grouped by what they do. Keep templates, route handlers, and styles in their current folders because the app references them by path.
+## How a share works
 
 ```text
-.
-├── app.js                  # Express app, middleware, and startup
-├── assets/
-│   └── images/             # Homepage and other site images
-├── config/                 # MySQL connection and session store
-├── controllers/            # Authentication and file request logic
-├── css/                    # Page stylesheets
-├── database/
-│   └── schema.sql          # Users and sessions tables
-├── routes/                 # Authentication and file routes
-├── test/                   # Node.js test suite
-├── uploads/                # Runtime file uploads; keep user data out of Git
-├── utils/                  # Validation, error handling, and helpers
-├── views/                  # EJS pages
-├── .env.example            # Environment variable template
-├── package.json            # Scripts and dependencies
-└── README.md
+Sign in → Upload a file → Set a download limit → Copy the share link
+                                                        ↓
+Recipient opens the link → Reviews file details → Downloads the file
 ```
-
-The homepage illustration is in `assets/images/hero-paper-planes.png` and is served from `/assets`. CSS is in `css/` and served from `/css`. `node_modules/`, `.env`, and uploaded files are local runtime files and should not be committed.
 
 ## Requirements
 
-- Node.js 24 or newer
+- Node.js 24 or later
 - MySQL 8
 
-## Run locally
+## Local setup
 
-### 1. Create the database and restricted app account
+### 1. Create the database and app user
 
-Using a MySQL administrator account, create the database and app account. Replace the example password with a unique local password:
+Connect to MySQL as an administrator and create the database and a restricted account. Replace the example password with a strong local password.
 
 ```sql
 CREATE DATABASE secure_file_transfer;
@@ -64,35 +41,37 @@ CREATE USER 'sft_app'@'localhost' IDENTIFIED BY 'replace_with_a_strong_password'
 GRANT SELECT, INSERT, UPDATE, DELETE ON secure_file_transfer.* TO 'sft_app'@'localhost';
 ```
 
-Import the schema as an administrator. In PowerShell, run this from the project root:
+Import the tables from the project root. The schema selects the database and creates the `users` and `sessions` tables.
 
 ```powershell
 Get-Content database/schema.sql | mysql -u root -p
 ```
 
-On macOS or Linux, use `mysql -u root -p < database/schema.sql` instead.
-
-### 2. Configure the app
-
-Copy `.env.example` to `.env`, then set the database password and a private session secret. Generate a secret with:
+On macOS or Linux:
 
 ```sh
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+mysql -u root -p < database/schema.sql
 ```
 
-To enable Google login and signup, create an OAuth 2.0 Web application client in Google Cloud Console. Add the exact value of `GOOGLE_CALLBACK_URL` (for local development, `http://localhost:3000/auth/google/callback`) as an authorized redirect URI, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. Until configured, selecting Google sign-in displays a setup message. Verified Google email addresses sign into the matching local account or create a new account automatically.
+### 2. Configure environment variables
 
-PowerShell users can copy the template with:
+Copy the example configuration:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT`, `NODE_ENV`, and `SESSION_SECRET` in `.env`. Use `sft_app` and `secure_file_transfer` for `DB_USER` and `DB_NAME`. Do not commit `.env`.
+Set the database password and generate a private session secret:
 
-For local development, the app permits MySQL RSA public-key retrieval only when `DB_HOST` is `localhost`, `127.0.0.1`, or `::1` and `NODE_ENV` is not `production`. This supports MySQL's `caching_sha2_password` authentication over a local TCP connection. In production, connect to MySQL over TLS or configure a trusted server public key; do not enable unverified public-key retrieval.
+```sh
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
 
-### 3. Install and start
+Put the generated value in `SESSION_SECRET` in `.env`. The local database settings should use `sft_app` and `secure_file_transfer`. Keep `.env` private and out of version control.
+
+Google OAuth is optional. To enable it, create an OAuth 2.0 Web application client, register the callback URL `http://localhost:3000/auth/google/callback`, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without those values, Google sign-in is unavailable and the app displays a setup message.
+
+### 3. Install dependencies and start the app
 
 ```sh
 npm install
@@ -101,55 +80,96 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Use `npm start` to run without the development file watcher.
 
-## Use ByteSafe
+## Implementation walkthrough
 
-### Create an account and sign in
+This section describes the current request flow in the order it happens.
 
-1. Open the ByteSafe homepage and choose **Get Started**, or open `/signup` directly.
-2. Enter your name, a username, email address, and password, then submit the form.
-3. After registration, ByteSafe signs you in and opens your dashboard. To return later, choose **Login** and sign in with your email address or username and password.
+### 1. Start the server and middleware
 
-### Upload and share a file
+`app.js` loads environment variables, configures Express and EJS, serves CSS and images, and installs Helmet, CSRF protection, sessions, and rate limits. It waits for the MySQL session store and database connection before listening on the configured port.
 
-1. Open the **Upload** section, enter a share name and optional description, then choose one file. Any file type is accepted, up to 50 MB.
-2. Choose how many downloads the share link allows, from one to ten.
-3. Submit the upload form. ByteSafe shows upload progress, stores the file on the app host, and displays the generated share link.
-4. Copy the link and send it to the intended recipient. Anyone with the link can use it while its download limit remains.
-5. Search your recent shares or copy a share link from the dashboard’s Recent Activity panel.
+### 2. Create an account and start a session
 
-### Download a shared file
+1. The signup and login pages are rendered from `views/Signup.ejs` and `views/login.ejs`.
+2. `routes/auth.js` sends requests to `controllers/authController.js`.
+3. The controller validates submitted data, checks unique email and username values, and hashes passwords with bcrypt.
+4. On successful login, the app regenerates the session and stores the signed-in user there.
 
-1. Open the **Download** section and enter the transfer ID, or open the share link you received. You do not need a ByteSafe account to use the share link.
-2. Review the file details and start the download. Dashboard downloads show progress and save the original file to your device.
-3. The link stops providing downloads once its configured download limit has been reached.
+### 3. Upload and create a share
 
-If a link is unavailable, it may be invalid or its download limit may have been used up. Links do not currently have automatic expiration. Shared files are stored on the app host without file-content encryption, so only share files you are comfortable storing in this way.
+1. The signed-in user submits the dashboard form in `views/index.ejs`.
+2. `routes/fileRoutes.js` checks the session, accepts one file with a 50 MB limit through Multer, and rejects unexpected form fields.
+3. `controllers/fileController.js` validates the share name, description, and download limit.
+4. The uploaded file is saved under `uploads/`. The app creates a random share key and saves its metadata, owner ID, and remaining download count in `uploads/shares.json`.
+5. The dashboard displays the share link and allows it to be copied.
+
+### 4. Open and download a share
+
+1. A recipient opens `/?key=<share-key>`; an account is not required.
+2. The app checks the share record, confirms the file exists, and shows its details and remaining download count.
+3. The recipient submits the share key, or a signed-in user enters it in the dashboard Download view.
+4. The download handler validates the key and remaining count, decrements the count, saves the updated metadata, then sends the original file.
+
+### 5. Update account settings
+
+The settings page submits profile, team, and password changes through `routes/fileRoutes.js` to `controllers/settingsController.js`. Changes require a valid signed-in session and CSRF token.
+
+## Project structure
+
+```text
+.
+├── app.js                    # Express setup, middleware, and startup
+├── assets/images/            # Homepage and sharing illustrations
+├── config/                   # MySQL pool and session store
+├── controllers/              # Authentication, files, and settings
+├── css/                      # Page stylesheets
+├── database/schema.sql       # Users and sessions tables
+├── routes/                   # Authentication and dashboard routes
+├── test/                     # Node.js tests
+├── uploads/                  # Runtime uploads and share metadata
+├── utils/                    # Validation, errors, and encryption helper
+├── views/                    # EJS pages and partials
+├── .env.example              # Environment variable template
+└── package.json              # Dependencies and scripts
+```
+
+`uploads/` is runtime data. Do not commit uploaded user files or `.env`. The `utils/fileEncryption.js` helper provides AES-256-GCM buffer encryption functions, but it is **not connected to the current upload/download flow**.
 
 ## Routes
 
 | Path | Purpose | Access |
 | --- | --- | --- |
-| `/` | Public homepage | Public |
+| `/` | Homepage, or recipient share page when `?key=` is provided | Public |
 | `/signup` | Create an account | Public |
 | `/login` | Sign in with email or username | Public |
-| `/logout` | Sign out | Signed-in user, POST |
-| `/dashboard` | File upload and dashboard | Signed-in user |
+| `/auth/google` | Start optional Google OAuth | Public |
+| `/logout` | End the current session | Signed-in user, POST |
+| `/dashboard` | Upload and download workspace | Signed-in user |
 | `/dashboard/settings` | Profile, team, and password settings | Signed-in user |
-| `/?key=…` | Open a share link | Public |
-| `/preview/:key` | Preview an owned file | Signed-in user |
+| `/preview/:key` | Preview an owned supported file | Signed-in user |
+| `/upload` | Process an upload | Signed-in user, POST |
+| `/download` | Process a share download | Public, POST |
 
-Uploads and downloads use `POST /upload` and `POST /download` respectively. The older `/upload` and `/download` GET paths redirect to the dashboard.
+The legacy `GET /upload` and `GET /download` paths redirect to the corresponding dashboard mode.
 
-## Security and current limitations
+## Security and limitations
 
-Passwords are stored as bcrypt hashes. The app uses CSRF protection, rate limits for login and signup, HTTP-only session cookies, regenerated sessions, Helmet security headers, and a MySQL-backed session store. Sessions expire after 30 minutes of inactivity.
+The app uses bcrypt password hashes, CSRF tokens, login and signup rate limits, HTTP-only session cookies, regenerated sessions after login, Helmet security headers, and a MySQL-backed session store. Sessions expire after 30 minutes of inactivity.
 
-Shared files are stored on the app host in their original form. This version does not encrypt file contents, transfer files peer-to-peer, automatically expire or delete links/files, track recipient download history, or support account editing. A download limit is enforced, but it is not an expiration feature. Use HTTPS in production. If HTTPS terminates at a reverse proxy, configure `TRUST_PROXY` with only the proxy's explicit IP addresses or CIDRs.
+Current limitations:
 
-## Tests
+- Uploaded files are stored on the app host in their original form; file contents are not encrypted.
+- Share metadata is stored in `uploads/shares.json`, not in MySQL.
+- Shares have a download limit, but no automatic expiry or cleanup.
+- Password-protected shares, QR codes, peer-to-peer transfers, and client-side encryption are not implemented in the active upload/download flow.
+- Google OAuth requires credentials in `.env`.
 
-Run the Node.js test suite with:
+For production, use HTTPS and secure MySQL connections. If the app is behind a reverse proxy, configure `TRUST_PROXY` with explicit trusted IP addresses or CIDRs; do not use a wildcard.
+
+## Development commands
 
 ```sh
-npm test
+npm run dev   # Start with the development file watcher
+npm start     # Start the app
+npm test      # Run the Node.js test suite
 ```
