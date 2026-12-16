@@ -1,10 +1,14 @@
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { createShareStore } = require('../utils/shareStore');
+const { getShareStatus, isShareExpired, validateExpiryOption, createLifecycleMetadata } = require('../utils/shareLifecycle');
+const { hasOnlyFields } = require('../utils/validation');
 
 const uploadDirectory = path.join(__dirname, '../uploads');
-const registryPath = path.join(uploadDirectory, 'shares.json');
+const { readShares, updateShares } = createShareStore(path.join(uploadDirectory, 'shares.json'));
 const MAX_DOWNLOAD_LIMIT = 10;
+const INVALID_LINK = 'This link is invalid or has expired.';
 const PREVIEW_TYPES = {
   '.avif': { category: 'image', contentType: 'image/avif' },
   '.gif': { category: 'image', contentType: 'image/gif' },
@@ -40,26 +44,22 @@ function formatFileSize(bytes) {
   return `${size.toFixed(size < 10 ? 1 : 0)} ${units[unitIndex]}`;
 }
 
-function readShares() {
-  try {
-    const data = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
-    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
-  } catch (error) {
-    if (error.code === 'ENOENT') return {};
-    console.error('Could not read local share registry:', error.message);
-    return {};
-  }
+function findShare(shares, key) {
+  return Object.hasOwn(shares, key) ? shares[key] : null;
 }
 
-function writeShares(shares) {
-  const temporaryPath = `${registryPath}.tmp`;
-  fs.writeFileSync(temporaryPath, JSON.stringify(shares, null, 2), 'utf8');
-  fs.renameSync(temporaryPath, registryPath);
+function isOwner(share, userId) {
+  return share?.ownerId != null && String(share.ownerId) === String(userId);
+}
+
+function canDownload(status) {
+  return status === 'active' || status === 'legacy-non-expiring';
 }
 
 function getOwnedShares(userId) {
+  const now = Date.now();
   return Object.entries(readShares())
-    .filter(([, share]) => share && String(share.ownerId) === String(userId))
+    .filter(([, share]) => isOwner(share, userId))
     .map(([key, share]) => {
       const storedName = path.basename(String(share.storedName || ''));
       const filePath = path.join(uploadDirectory, storedName);
@@ -68,6 +68,7 @@ function getOwnedShares(userId) {
       const extension = path.extname(String(share.originalName || '')).toLowerCase();
       const type = PREVIEW_TYPES[extension];
       const stats = fs.statSync(filePath);
+      const lifecycleStatus = getShareStatus(share, now);
       return {
         key,
         name: path.basename(String(share.displayName || share.originalName || 'Shared file')),
@@ -75,10 +76,15 @@ function getOwnedShares(userId) {
         size: stats.size,
         sizeLabel: formatFileSize(stats.size),
         createdAt: share.createdAt,
+        expiryDuration: validateExpiryOption(share.expiryDuration) ? share.expiryDuration : null,
+        expiresAt: lifecycleStatus === 'invalid-metadata' ? null : share.expiresAt ?? null,
+        lifecycleStatus,
+        isExpired: lifecycleStatus === 'expired',
+        canDownload: canDownload(lifecycleStatus),
         modifiedAt: stats.mtime,
         remainingDownloads: Number(share.remainingDownloads) || 0,
         category: type ? type.category : FILE_CATEGORIES[extension] || 'other',
-        previewable: Boolean(type)
+        previewable: Boolean(type) && lifecycleStatus !== 'expired' && lifecycleStatus !== 'invalid-metadata'
       };
     })
     .filter(Boolean)
@@ -88,10 +94,11 @@ function getOwnedShares(userId) {
 exports.renderHome = (req, res) => {
   const shares = req.session.user ? getOwnedShares(req.session.user.id) : [];
   const requestedKey = typeof req.query.key === 'string' ? req.query.key : null;
-  const shareKey = requestedKey && shares.some((share) => share.key === requestedKey) ? requestedKey : null;
+  const createdShare = shares.find((share) => share.key === requestedKey && share.canDownload);
   res.render('index', {
     activePage: 'dashboard',
-    shareKey,
+    shareKey: createdShare?.key ?? null,
+    createdShare,
     message: typeof req.query.message === 'string' ? req.query.message : null,
     shares
   });
@@ -100,7 +107,11 @@ exports.renderHome = (req, res) => {
 exports.renderShare = (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   const key = typeof req.query.key === 'string' && req.query.key.length <= 80 ? req.query.key : '';
-  const share = key ? readShares()[key] : null;
+  const share = key ? findShare(readShares(), key) : null;
+  const lifecycleStatus = share && getShareStatus(share);
+  if (share && !canDownload(lifecycleStatus) && lifecycleStatus !== 'limit-reached') {
+    return res.status(410).render('error', { error: INVALID_LINK });
+  }
   const storedName = share ? path.basename(String(share.storedName || '')) : '';
   const filePath = storedName ? path.join(uploadDirectory, storedName) : '';
   if (!share || !storedName || !fs.existsSync(filePath)) {
@@ -109,7 +120,6 @@ exports.renderShare = (req, res) => {
 
   const stats = fs.statSync(filePath);
   const extension = path.extname(String(share.originalName || '')).toLowerCase();
-  const remainingDownloads = Number(share.remainingDownloads) || 0;
   const result = {
     key,
     name: path.basename(String(share.displayName || share.originalName || 'Shared file')),
@@ -117,14 +127,36 @@ exports.renderShare = (req, res) => {
     description: typeof share.description === 'string' ? share.description : '',
     type: extension ? extension.slice(1).toUpperCase() : 'FILE',
     sizeLabel: formatFileSize(stats.size),
-    remainingDownloads
+    remainingDownloads: share.remainingDownloads,
+    expiresAt: share.expiresAt ?? null
   };
-  const status = remainingDownloads > 0 ? 'available' : 'limit-reached';
+  const status = canDownload(lifecycleStatus) ? 'available' : 'limit-reached';
   return res.status(status === 'available' ? 200 : 410).render('share', { share: result, status });
 };
 
+// Only discard the current Multer disk upload. Never use a client-supplied name
+// or remove a registry, a previously shared file, or an expired share here.
+function discardRejectedUpload(file) {
+  if (!file) return;
+  if (typeof file.path !== 'string' || path.dirname(file.path) !== uploadDirectory ||
+      path.basename(file.path) !== file.filename || !/^[a-f0-9]{32}$/.test(file.filename)) {
+    console.error('Rejected upload had an unexpected storage path. Cleanup skipped.');
+    return;
+  }
+  try {
+    fs.unlinkSync(file.path);
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error('Could not remove a rejected upload.');
+  }
+}
+
 exports.uploadFile = (req, res) => {
   const file = req.file;
+  if (!hasOnlyFields(req.body, ['_csrf', 'limit', 'name', 'description', 'expiryDuration'])) {
+    discardRejectedUpload(file);
+    return res.status(400).render('error', { error: 'The submitted form contains unexpected fields.' });
+  }
+  const { expiryDuration } = req.body;
   const requestedLimit = typeof req.body.limit === 'string' && /^[1-9]$|^10$/.test(req.body.limit)
     ? Number(req.body.limit)
     : NaN;
@@ -135,38 +167,47 @@ exports.uploadFile = (req, res) => {
     return res.redirect('/dashboard?message=' + encodeURIComponent('Choose a file to upload.'));
   }
 
+  if (!validateExpiryOption(expiryDuration)) {
+    discardRejectedUpload(file);
+    return res.status(400).render('error', { error: 'Choose a valid link expiry duration.' });
+  }
+
   if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > MAX_DOWNLOAD_LIMIT) {
-    fs.unlink(file.path, () => {});
+    discardRejectedUpload(file);
     return res.redirect('/dashboard?message=' + encodeURIComponent(`Choose a download limit from 1 to ${MAX_DOWNLOAD_LIMIT}.`));
   }
 
   if (!displayName || [...displayName].length > 100 || /[\\/\u0000-\u001f\u007f]/.test(displayName)) {
-    fs.unlink(file.path, () => {});
+    discardRejectedUpload(file);
     return res.redirect('/dashboard?message=' + encodeURIComponent('Enter a share name of up to 100 characters.'));
   }
   if ([...description].length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(description)) {
-    fs.unlink(file.path, () => {});
+    discardRejectedUpload(file);
     return res.redirect('/dashboard?message=' + encodeURIComponent('Keep the description under 500 characters.'));
   }
 
-  const key = crypto.randomBytes(24).toString('base64url');
-  const shares = readShares();
-  shares[key] = {
-    storedName: path.basename(file.filename),
-    originalName: path.basename(file.originalname),
-    displayName,
-    description,
-    remainingDownloads: requestedLimit,
-    createdAt: new Date().toISOString(),
-    ownerId: String(req.session.user.id)
-  };
-
+  let key;
   try {
-    writeShares(shares);
-  } catch (error) {
-    fs.unlink(file.path, () => {});
-    console.error('Could not save share record:', error.message);
-    return res.redirect('/dashboard?message=' + encodeURIComponent('The share could not be created. Please try again.'));
+    key = crypto.randomBytes(24).toString('base64url');
+    updateShares((shares) => {
+      if (Object.hasOwn(shares, key)) throw new Error('Share key already exists.');
+      shares[key] = {
+        storedName: path.basename(file.filename),
+        originalName: path.basename(file.originalname),
+        displayName,
+        description,
+        downloadLimit: requestedLimit,
+        remainingDownloads: requestedLimit,
+        expiryDuration,
+        ...createLifecycleMetadata(expiryDuration),
+        ownerId: String(req.session.user.id)
+      };
+      return true;
+    });
+  } catch {
+    discardRejectedUpload(file);
+    console.error('Could not save share record.');
+    return res.status(500).render('error', { error: 'The share could not be created. Please try again.' });
   }
 
   res.redirect('/dashboard?key=' + encodeURIComponent(key));
@@ -174,9 +215,17 @@ exports.uploadFile = (req, res) => {
 
 exports.previewFile = (req, res, next) => {
   const key = typeof req.params.key === 'string' ? req.params.key : '';
-  const share = readShares()[key];
-  if (!share || String(share.ownerId) !== String(req.session.user.id)) {
+  const share = findShare(readShares(), key);
+  if (!isOwner(share, req.session.user.id)) {
     return res.sendStatus(404);
+  }
+
+  // An owner preview depends on time and ownership, never on the download quota.
+  try {
+    if (isShareExpired(share)) return res.sendStatus(410);
+  } catch (error) {
+    if (error instanceof TypeError) return res.sendStatus(410);
+    throw error;
   }
 
   const originalName = path.basename(String(share.originalName || ''));
@@ -199,39 +248,57 @@ exports.previewFile = (req, res, next) => {
 
 exports.downloadFile = (req, res) => {
   const key = typeof req.body.secure_key === 'string' ? req.body.secure_key.trim() : '';
-  const shares = readShares();
-  const share = shares[key];
   const failDownload = (message, statusCode = 400) => {
     if (req.xhr) return res.status(statusCode).json({ error: message });
     return res.redirect('/?message=' + encodeURIComponent(message));
   };
 
-  if (!share) {
-    return failDownload('No file was found for that transfer ID.', 404);
-  }
-  if (share.remainingDownloads < 1) {
-    return failDownload('This share has reached its download limit.', 410);
-  }
-
-  const filePath = path.join(uploadDirectory, path.basename(share.storedName));
-  if (!fs.existsSync(filePath)) {
-    delete shares[key];
-    writeShares(shares);
-    return failDownload('The file is no longer available on this computer.', 404);
-  }
-
-  // Save the count before sending the response so later requests see the updated limit.
-  share.remainingDownloads -= 1;
+  let share;
+  let lifecycleStatus;
+  let filePath;
   try {
-    writeShares(shares);
-  } catch (error) {
-    console.error('Could not update download count:', error.message);
+    updateShares((shares) => {
+      share = findShare(shares, key);
+      if (!share) return false;
+      // Recheck the deadline on every POST, in the same update that reserves quota.
+      lifecycleStatus = getShareStatus(share);
+      if (!canDownload(lifecycleStatus)) return false;
+
+      const storedPath = path.join(uploadDirectory, path.basename(share.storedName));
+      if (!fs.existsSync(storedPath)) {
+        delete shares[key];
+        return true;
+      }
+
+      // Commit the count before starting the transfer.
+      filePath = storedPath;
+      share.remainingDownloads -= 1;
+      return true;
+    });
+  } catch {
+    console.error('Could not update download count.');
     return failDownload('The download could not be started. Please try again.', 500);
   }
 
+  if (!share) return failDownload('No file was found for that transfer ID.', 404);
+  if (lifecycleStatus === 'limit-reached') return failDownload('This share has reached its download limit.', 410);
+  if (!canDownload(lifecycleStatus)) return failDownload(INVALID_LINK, 410);
+  if (!filePath) {
+    return failDownload('The file is no longer available on this computer.', 404);
+  }
+
   res.download(filePath, share.originalName, (error) => {
-    if (error && !res.headersSent) {
-      failDownload('The file could not be sent.', 500);
+    if (!error || res.destroyed || res.writableEnded) return;
+    if (res.headersSent) return res.destroy();
+
+    // Express can prepare attachment headers before the first disk read fails.
+    // Keep cache and security policy, then let JSON or the redirect set its own headers.
+    for (const header of [
+      'Content-Disposition', 'Content-Type', 'Content-Length', 'Content-Encoding',
+      'Content-Range', 'Accept-Ranges', 'Last-Modified', 'ETag'
+    ]) {
+      res.removeHeader(header);
     }
+    return failDownload('The file could not be sent.', 500);
   });
 };

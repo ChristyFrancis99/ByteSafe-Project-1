@@ -10,10 +10,20 @@
     <%- include('partials/dashboard-nav') %>
 
     <main class="workspace">
+      <% const expiryLabels = { '1h': '1 hour', '24h': '24 hours', '7d': '7 days' }; %>
       <% if (message) { %><div class="notice" role="status"><%= message %></div><% } %>
       <% if (shareKey) { %>
         <section class="share-success" aria-label="Share link created">
-          <div><p class="eyebrow">SHARE LINK READY</p><h2>Your file is ready to share</h2><p>Send this limited-download link to your recipient.</p><a href="/?key=<%= encodeURIComponent(shareKey) %>">Open recipient view</a></div>
+          <div>
+            <p class="eyebrow">SHARE LINK READY</p><h2>Your file is ready to share</h2>
+            <p><%= createdShare.remainingDownloads %> <%= createdShare.remainingDownloads === 1 ? 'download' : 'downloads' %> left
+              <% if (createdShare.expiryDuration) { %> · Link duration: <%= expiryLabels[createdShare.expiryDuration] %><% } %>
+            </p>
+            <% if (createdShare.expiresAt) { %>
+              <p>Expires <time datetime="<%= createdShare.expiresAt %>"><%= new Date(createdShare.expiresAt).toUTCString() %></time></p>
+            <% } %>
+            <a href="/?key=<%= encodeURIComponent(shareKey) %>">Open recipient view</a>
+          </div>
           <button class="button button-orange" type="button" data-share-key="<%= shareKey %>">Copy link</button>
         </section>
       <% } %>
@@ -21,7 +31,7 @@
       <div class="dashboard-grid">
           <div class="main-column">
             <section class="section-block upload-panel upload-panel--dashboard" id="upload-workspace" aria-labelledby="upload-title">
-              <div class="section-heading"><div><p class="eyebrow">SEND A FILE</p><h2 id="upload-title">Share a File</h2><p class="upload-intro">Choose a file and set how many times it can be downloaded.</p></div><span class="limit-label">Up to 50 MB</span></div>
+              <div class="section-heading"><div><p class="eyebrow">SEND A FILE</p><h2 id="upload-title">Share a File</h2><p class="upload-intro">Choose a file and set its download limit and link expiry.</p></div><span class="limit-label">Up to 50 MB</span></div>
               <form id="upload-form" action="/upload" method="POST" enctype="multipart/form-data">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <div class="upload-field-grid">
@@ -30,7 +40,24 @@
                 </div>
                 <label class="drop-zone" id="drop-zone" for="file"><input id="file" type="file" name="file" required><span class="drop-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="drop-title" id="file-name">Choose one file or drag it here</span><span class="drop-help" id="file-meta">One file · Any format · Maximum 50 MB</span><span class="file-validation-copy">Previews for common image, audio, video, and PDF formats</span><span class="browse-files">Browse files</span></label>
                 <button class="link-button clear-file" type="button" id="clear-file" hidden>Remove selected file</button>
-                <div class="upload-options"><label for="limit">Download limit<select id="limit" name="limit" required><% for (let limit = 1; limit <= 10; limit += 1) { %><option value="<%= limit %>" <%= limit === 1 ? 'selected' : '' %>><%= limit %> <%= limit === 1 ? 'download' : 'downloads' %></option><% } %></select></label><button class="button button-orange" id="upload-submit" type="submit">Create share link <svg class="button-arrow-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+                <div class="upload-options">
+                  <label for="limit">Download limit
+                    <select id="limit" name="limit" required aria-describedby="link-limits-help">
+                      <% for (let limit = 1; limit <= 10; limit += 1) { %>
+                        <option value="<%= limit %>" <%= limit === 1 ? 'selected' : '' %>><%= limit %> <%= limit === 1 ? 'download' : 'downloads' %></option>
+                      <% } %>
+                    </select>
+                  </label>
+                  <label for="expiry-duration">Link expires after
+                    <select id="expiry-duration" name="expiryDuration" required aria-describedby="link-limits-help">
+                      <% for (const [value, label] of Object.entries(expiryLabels)) { %>
+                        <option value="<%= value %>" <%= value === '24h' ? 'selected' : '' %>><%= label %></option>
+                      <% } %>
+                    </select>
+                  </label>
+                  <button class="button button-orange" id="upload-submit" type="submit">Create share link <svg class="button-arrow-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                </div>
+                <p class="upload-intro" id="link-limits-help">The link stops working when time runs out or the download limit is reached, whichever comes first.</p>
                 <p class="form-error" id="upload-error" role="alert" hidden></p>
               </form>
             </section>
@@ -59,7 +86,26 @@
               <div id="download-status-content" hidden><p class="eyebrow">DOWNLOAD STATUS</p><h2>Ready to download</h2><p class="upload-status-copy">Enter a transfer ID to check its availability.</p><div class="download-progress" id="download-progress" hidden role="status"><div><span id="download-progress-label">Preparing file…</span><span id="download-progress-value">0%</span></div><div class="progress-track"><span id="download-progress-bar"></span></div></div></div>
             </section>
             <section class="side-panel" aria-labelledby="activity-title"><p class="eyebrow">LATEST SHARES</p><h2 id="activity-title">Recently uploaded</h2>
-              <% if (shares.length) { %><ol class="activity-list"><% shares.forEach((file) => { %><li class="file-item" data-category="<%= file.category %>" data-search="<%= (file.name + ' ' + file.category + ' ' + file.description).toLowerCase() %>"><span class="activity-name"><%= file.name %></span><% if (file.description) { %><span class="activity-description"><%= file.description %></span><% } %><span><%= file.sizeLabel %> · <%= file.remainingDownloads %> <%= file.remainingDownloads === 1 ? 'download' : 'downloads' %> left</span><time datetime="<%= file.createdAt %>"><%= new Date(file.createdAt).toLocaleDateString() %></time><button class="copy-button activity-copy" type="button" data-share-key="<%= file.key %>">Copy link</button></li><% }) %></ol><p class="filter-empty" id="activity-empty" hidden>No shares match your search.</p><% } else { %><p class="side-empty">Your recent shares will appear here after you create one.</p><% } %>
+              <% if (shares.length) { %>
+                <ol class="activity-list">
+                  <% shares.forEach((file) => { %>
+                    <li class="file-item" data-category="<%= file.category %>" data-search="<%= (file.name + ' ' + file.category + ' ' + file.description).toLowerCase() %>">
+                      <span class="activity-name"><%= file.name %></span>
+                      <% if (file.description) { %><span class="activity-description"><%= file.description %></span><% } %>
+                      <% if (file.isExpired || file.lifecycleStatus === 'invalid-metadata') { %>
+                        <span><%= file.sizeLabel %> · <%= file.isExpired ? 'Expired' : 'Unavailable' %></span>
+                      <% } else { %>
+                        <span><%= file.sizeLabel %> · <%= file.remainingDownloads %> <%= file.remainingDownloads === 1 ? 'download' : 'downloads' %> left</span>
+                      <% } %>
+                      <time datetime="<%= file.createdAt %>"><%= new Date(file.createdAt).toLocaleDateString() %></time>
+                      <% if (file.canDownload) { %>
+                        <button class="copy-button activity-copy" type="button" data-share-key="<%= file.key %>">Copy link</button>
+                      <% } %>
+                    </li>
+                  <% }) %>
+                </ol>
+                <p class="filter-empty" id="activity-empty" hidden>No shares match your search.</p>
+              <% } else { %><p class="side-empty">Your recent shares will appear here after you create one.</p><% } %>
             </section>
           </aside>
       </div>

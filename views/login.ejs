@@ -2,11 +2,10 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff"><title>Log in · ByteSafe</title><link rel="stylesheet" href="/css/auth.css"></head>
 <body class="login-page">
-  <header class="auth-header"><a class="auth-brand" href="/">ByteSafe</a></header>
   <main class="auth-main auth-page-main">
     <div class="auth-layout">
       <section class="auth-card auth-panel" aria-labelledby="auth-title">
-      <div class="mobile-brand"><span class="brand-mark" aria-hidden="true">B</span> ByteSafe</div>
+      <a class="auth-brand" href="/"><span class="brand-mark" aria-hidden="true">B</span> ByteSafe</a>
       <h1 id="auth-title">Welcome Back</h1>
       <p class="auth-intro">Log in to continue sharing files.</p>
       <% if (error) { %><p class="form-message" role="alert"><%= error %></p><% } %>

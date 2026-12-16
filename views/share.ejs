@@ -21,7 +21,7 @@
           <div><dt>Type</dt><dd><%= share.type %></dd></div>
           <div><dt>Size</dt><dd><%= share.sizeLabel %></dd></div>
           <div><dt>Downloads remaining</dt><dd><%= share.remainingDownloads %></dd></div>
-          <div><dt>Expiration</dt><dd>No automatic expiration</dd></div>
+          <div><dt>Expiration</dt><dd><%= share.expiresAt ? new Date(share.expiresAt).toUTCString() : 'No automatic expiration' %></dd></div>
         </dl>
         <% if (status === 'available') { %>
           <form action="/download" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="secure_key" value="<%= share.key %>"><button class="button button-orange" type="submit">Download file</button></form>

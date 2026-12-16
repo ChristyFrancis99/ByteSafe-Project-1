@@ -10,6 +10,7 @@ ByteSafe is a file sharing web app built with Node.js, Express, EJS, and MySQL. 
 - Optional Google OAuth sign-in
 - Dashboard upload for one file up to 50 MB
 - Share names, descriptions, and download limits from 1 to 10
+- Link expiry after 1 hour, 24 hours (default) or 7 days
 - Share links that recipients can open without an account
 - Dashboard download by transfer ID or share key, with progress feedback
 - Owner previews for supported image, audio, video, and PDF files
@@ -80,6 +81,15 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Use `npm start` to run without the development file watcher.
 
+If another project already uses port 3000, run ByteSafe on a free port in a separate PowerShell terminal. This example leaves `.env` unchanged.
+
+```powershell
+$env:PORT = '3001'
+npm run dev
+```
+
+Open [http://localhost:3001](http://localhost:3001) after ByteSafe reports that it is listening. If you use Google sign-in, its registered callback URL must match the port in use.
+
 ## Implementation walkthrough
 
 This section describes the current request flow in the order it happens.
@@ -98,17 +108,17 @@ This section describes the current request flow in the order it happens.
 ### 3. Upload and create a share
 
 1. The signed-in user submits the dashboard form in `views/index.ejs`.
-2. `routes/fileRoutes.js` checks the session, accepts one file with a 50 MB limit through Multer, and rejects unexpected form fields.
-3. `controllers/fileController.js` validates the share name, description, and download limit.
-4. The uploaded file is saved under `uploads/`. The app creates a random share key and saves its metadata, owner ID, and remaining download count in `uploads/shares.json`.
-5. The dashboard displays the share link and allows it to be copied.
+2. After CSRF and session checks, Multer accepts one file up to 50 MiB under `uploads/`.
+3. `controllers/fileController.js` rejects unexpected fields and validates the share name, description, download limit and required expiry duration.
+4. The server generates a random share key and saves the upload metadata, owner ID, download allowance and UTC deadline in `uploads/shares.json`.
+5. The dashboard displays the saved deadline and remaining downloads alongside the copy-link control.
 
 ### 4. Open and download a share
 
 1. A recipient opens `/?key=<share-key>`; an account is not required.
 2. The app checks the share record, confirms the file exists, and shows its details and remaining download count.
 3. The recipient submits the share key, or a signed-in user enters it in the dashboard Download view.
-4. The download handler validates the key and remaining count, decrements the count, saves the updated metadata, then sends the original file.
+4. The download handler rechecks the key, expiry and remaining count, then reserves one download and saves the updated metadata before sending the file.
 
 ### 5. Update account settings
 
@@ -160,7 +170,7 @@ Current limitations:
 
 - Uploaded files are stored on the app host in their original form; file contents are not encrypted.
 - Share metadata is stored in `uploads/shares.json`, not in MySQL.
-- Shares have a download limit, but no automatic expiry or cleanup.
+- [New shares expire automatically](docs/PHASE_3_SENDER_CONTROLLED_EXPIRY.md). Expiry blocks access and leaves the files on disk. Legacy shares without expiry metadata retain their existing lifetime.
 - Password-protected shares, QR codes, peer-to-peer transfers, and client-side encryption are not implemented in the active upload/download flow.
 - Google OAuth requires credentials in `.env`.
 

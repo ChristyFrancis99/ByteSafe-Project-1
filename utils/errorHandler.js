@@ -1,4 +1,4 @@
-function createErrorHandler(isProduction) {
+function createErrorHandler() {
   return (err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err.code === 'EBADCSRFTOKEN') {
@@ -7,9 +7,10 @@ function createErrorHandler(isProduction) {
     // Log only a safe summary; do not serialize request/session data or connection details.
     console.error('Request failed:', err.code || err.name || 'UnexpectedError');
     const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500;
-    const message = isProduction
-      ? (status === 413 ? 'The submitted file or form is too large.' : 'Something went wrong. Please try again.')
-      : (status === 413 ? 'The submitted file or form is too large.' : err.message);
+    // Unexpected errors can include paths or database details in any environment.
+    const message = status === 413
+      ? 'The submitted file or form is too large.'
+      : 'Something went wrong. Please try again.';
     return res.status(status).render('error', { error: message });
   };
 }

@@ -37,9 +37,9 @@
   </header>
 
   <main>
-    <% if (message) { %><div class="site-notice" role="status"><%= message %></div><% } %>
-    <section class="hero section-width" id="home" aria-labelledby="hero-title">
+    <section class="hero" id="home" aria-labelledby="hero-title">
       <div class="hero-content-panel">
+        <% if (message) { %><div class="site-notice" role="status"><%= message %></div><% } %>
         <p class="eyebrow">FILE SHARING, MADE CLEAR</p>
         <h1 id="hero-title">Share Files.<br><span>Not Your Privacy.</span></h1>
         <p class="hero-copy">Create a share link with a download limit and keep track of files you share.</p>
@@ -212,7 +212,7 @@
               <span class="feature-tag">1–10 downloads</span>
             </div>
             <h3>Limited Sharing</h3>
-            <p>Choose between one and ten downloads for a link. Automatic link expiration is not available yet.</p>
+            <p>Allow one to ten downloads and set the link to expire after 1 hour, 24 hours or 7 days.</p>
           </div>
         </article>
       </div>
@@ -224,7 +224,7 @@
           <span class="steps-pill">How it works?</span>
           <h2 id="steps-title">How It Works</h2>
           <p class="steps-lead">Four steps using the transfer features available in ByteSafe today.</p>
-          <p class="implementation-note">Encryption, device-side decryption, peer-to-peer transfer, and automatic expiration are not implemented yet.</p>
+          <p class="implementation-note">Encryption, device-side decryption and peer-to-peer transfer are not implemented yet.</p>
           <div class="steps-intro-actions">
             <a class="button button-orange button-small" href="<%= currentUser ? '/dashboard' : '/signup' %>"><%= currentUser ? 'Open dashboard' : 'Get Started' %></a>
           </div>
@@ -242,7 +242,7 @@
             <button type="button" class="timeline-node" aria-pressed="false" aria-label="Step 2: Set a limit">2</button>
             <div class="timeline-card" data-step-card="1">
               <h3 class="timeline-card-title">Set a limit</h3>
-              <p class="timeline-card-desc">Choose how many downloads the share link allows.</p>
+              <p class="timeline-card-desc">Choose how long the link lasts and how many downloads it allows.</p>
             </div>
           </li>
           <li class="timeline-item" data-step="3">
@@ -288,6 +288,7 @@
       const links = document.querySelectorAll('[data-nav-section]');
       const sections = sectionIds.map((id) => document.getElementById(id)).filter(Boolean);
       const desktopNav = document.querySelector('.desktop-nav');
+      const header = document.querySelector('.home-header');
       let scheduled = false;
 
       const setActiveSection = (id) => {
@@ -308,6 +309,7 @@
 
       const updateActiveSection = () => {
         scheduled = false;
+        header.classList.toggle('is-scrolled', window.scrollY > 32);
         const marker = window.innerHeight * 0.35;
         let active = sections[0];
         for (const section of sections) {

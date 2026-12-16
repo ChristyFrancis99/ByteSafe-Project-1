@@ -28,13 +28,7 @@ router.post('/dashboard/settings/team/remove', requireLogin, settingsController.
 router.get('/upload', (req, res) => res.redirect('/dashboard#upload-workspace'));
 router.get('/download', (req, res) => res.redirect('/dashboard#download-workspace'));
 
-router.post('/upload', requireLogin, upload.single('file'), (req, res, next) => {
-  if (!hasOnlyFields(req.body, ['_csrf', 'limit', 'name', 'description'])) {
-    if (req.file) fs.unlink(req.file.path, () => {});
-    return res.status(400).render('error', { error: 'The submitted form contains unexpected fields.' });
-  }
-  next();
-}, fileController.uploadFile);
+router.post('/upload', requireLogin, upload.single('file'), fileController.uploadFile);
 router.post('/download', (req, res, next) => {
   if (!hasOnlyFields(req.body, ['_csrf', 'secure_key']) || typeof req.body.secure_key !== 'string' || req.body.secure_key.length > 128) {
     return res.status(400).render('error', { error: 'Enter a valid share key.' });

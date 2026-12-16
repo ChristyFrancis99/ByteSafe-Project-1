@@ -80,6 +80,7 @@ app.use(helmet({
 app.use(express.urlencoded({ extended: false, limit: '20kb', parameterLimit: 20 }));
 app.use('/css', express.static(path.join(__dirname, 'css'), { maxAge: isProduction ? '1h' : 0 }));
 app.use('/assets', express.static(path.join(__dirname, 'assets'), { maxAge: isProduction ? '1h' : 0 }));
+app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'assets', 'images', 'bytesafe.svg')));
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -138,13 +139,19 @@ app.use('/', fileRoutes);
 
 app.use((req, res) => res.status(404).render('404', { url: req.originalUrl }));
 
-app.use(createErrorHandler(isProduction));
+app.use(createErrorHandler());
 
 async function start() {
   await sessionStore.ready;
   await db.query('SELECT 1');
   await db.query('SELECT id FROM users LIMIT 0');
-  return app.listen(port, () => console.log(`Server running on port ${port}`));
+  return new Promise((resolve, reject) => {
+    const server = app.listen(port, (error) => {
+      if (error) return reject(error);
+      console.log(`ByteSafe listening on port ${port}`);
+      resolve(server);
+    });
+  });
 }
 
 if (require.main === module) {
@@ -156,9 +163,15 @@ if (require.main === module) {
     });
     process.on('SIGINT', shutdown);
     process.on('SIGTERM', shutdown);
-  }).catch((error) => {
-    console.error('Application startup failed:', error.code || 'ConfigurationOrDatabaseError');
+  }).catch(async (error) => {
+    if (error.code === 'EADDRINUSE') {
+      console.error(`ByteSafe could not start. Port ${port} is already in use. Choose another PORT or stop the other server.`);
+    } else {
+      console.error('Application startup failed:', error.code || 'ConfigurationOrDatabaseError');
+    }
     process.exitCode = 1;
+    sessionStore.close();
+    await db.end();
   });
 }
 

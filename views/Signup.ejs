@@ -2,11 +2,10 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#ffffff"><title>Create account · ByteSafe</title><link rel="stylesheet" href="/css/auth.css"></head>
 <body class="signup-page">
-  <header class="auth-header"><a class="auth-brand" href="/">ByteSafe</a></header>
   <main class="auth-main auth-page-main">
     <div class="auth-layout">
       <section class="auth-card auth-panel" aria-labelledby="auth-title">
-      <div class="mobile-brand"><span class="brand-mark" aria-hidden="true">B</span> ByteSafe</div>
+      <a class="auth-brand" href="/"><span class="brand-mark" aria-hidden="true">B</span> ByteSafe</a>
       <h1 id="auth-title">Create Your Account</h1>
       <p class="auth-intro">Get started with file sharing and download limits.</p>
       <% if (error) { %><p class="form-message" role="alert"><%= error %></p><% } %>
@@ -17,7 +16,7 @@
         <label for="name">Full Name</label>
         <input id="name" type="text" name="name" placeholder="Your name" autocomplete="name" maxlength="120" required>
         <label for="username">Username</label>
-        <input id="username" type="text" name="username" placeholder="Choose a username" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]+" aria-describedby="username-help" required>
+        <input id="username" type="text" name="username" placeholder="Choose a username" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9._\-]+" aria-describedby="username-help" required>
         <p class="password-help" id="username-help">Use 3–30 letters, numbers, dots, underscores or hyphens.</p>
         <label for="email">Email Address</label>
         <input id="email" type="email" name="email" placeholder="you@example.com" autocomplete="email" maxlength="254" required>
