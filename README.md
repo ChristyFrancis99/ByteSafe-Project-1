@@ -6,6 +6,9 @@ ByteSafe is a file sharing web app built with Node.js, Express, EJS, and MySQL. 
 
 ## Features
 
+- Server checked administrator console at `/admin` with registration review and user status controls
+- New password and Google registrations wait for approval before accessing protected dashboards
+
 - Account signup and login with email or username
 - Optional Google OAuth sign-in
 - Dashboard upload for one file up to 50 MB
@@ -16,6 +19,12 @@ ByteSafe is a file sharing web app built with Node.js, Express, EJS, and MySQL. 
 - Owner previews for supported image, audio, video, and PDF files
 - Profile, team, and password settings
 - MySQL-backed account and session storage
+
+### Admin panel setup
+
+For an existing database, apply `database/admin-migration.sql` once. The migration preserves current accounts as approved regular users. Review the `users` table, then use the commented SQL at the bottom of that file to promote a specific account to admin. Never assign roles from browser supplied email or profile data. New databases created from `database/schema.sql` include the admin fields and settings table; promote the first administrator manually after creating the account.
+
+The admin interface uses MySQL for role, approval and account status checks on every protected request. Usage totals and download events are not stored in this application's current share registry, so unavailable metrics are labeled as such. The settings form saves individual-file and guest restrictions; quota reset periods are undefined. Existing upload handling remains capped at 50 MB until the upload backend is updated to enforce the configurable 1 GB setting and per-user byte quotas. Permanent account deletion removes the account row, but uploaded files are not automatically purged.
 
 ## How a share works
 

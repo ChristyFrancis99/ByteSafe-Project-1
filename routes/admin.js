@@ -1,0 +1,83 @@
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const db = require('../config/database');
+const router = express.Router();
+
+async function requireAdmin(req, res, next) {
+  if (!req.session.user) return res.redirect('/login');
+  try {
+    const [rows] = await db.execute('SELECT role, account_status, deactivated_until FROM users WHERE id = ? LIMIT 1', [req.session.user.id]);
+    const user = rows[0];
+    if (!user || user.role !== 'admin' || user.account_status !== 'approved') return res.sendStatus(403);
+    req.adminUser = user;
+    next();
+  } catch (error) { next(error); }
+}
+
+router.use(requireAdmin);
+router.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
+router.get(['/', '/:section'], async (req, res, next) => {
+  try {
+    const section = ['requests', 'users', 'activity', 'settings'].includes(req.params.section) ? req.params.section : 'overview';
+    const [counts] = await db.execute(`SELECT
+      COUNT(*) total,
+      SUM(account_status='pending') pending,
+      SUM(account_status='approved')-SUM(role='admin') active,
+      SUM(account_status='deactivated') deactivated FROM users`);
+    const [users] = await db.execute('SELECT id,name,username,email,role,account_status,deactivated_until,upload_limit_bytes,download_limit_bytes,created_at FROM users ORDER BY created_at DESC LIMIT 500');
+    const [settings] = await db.execute('SELECT setting_key,setting_value FROM admin_settings');
+    const [activity] = await db.execute('SELECT id,name,account_status,created_at FROM users ORDER BY created_at DESC LIMIT 10');
+    const shares = require('../utils/shareStore').createShareStore(require('path').join(__dirname, '../uploads/shares.json')).readShares();
+    const files = Object.values(shares);
+    res.render('admin', { section, counts: counts[0], users, settings: Object.fromEntries(settings.map(x => [x.setting_key, x.setting_value])), files: files.length, activity, notificationItems: users.filter((user) => user.account_status === 'pending').slice(0, 5), searchQuery: typeof req.query.q === 'string' ? req.query.q.slice(0, 120) : '', csrfToken: res.locals.csrfToken });
+  } catch (error) { next(error); }
+});
+
+router.post('/user/:id/:action', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id === Number(req.session.user.id)) return res.sendStatus(400);
+    const { action } = req.params;
+    if (action === 'approve' || action === 'reject') await db.execute('UPDATE users SET account_status=? WHERE id=? AND role <> \'admin\'', [action === 'approve' ? 'approved' : 'rejected', id]);
+    else if (action === 'limits') {
+      const upload = Number(req.body.upload_limit_bytes);
+      const download = Number(req.body.download_limit_bytes);
+      if (![upload, download].every(value => Number.isSafeInteger(value) && value >= 0 && value <= 5368709120)) return res.sendStatus(400);
+      await db.execute('UPDATE users SET upload_limit_bytes=?, download_limit_bytes=? WHERE id=? AND role <> \'admin\'', [upload, download, id]);
+    }
+    else if (action === 'deactivate') {
+      const days = [1,7,15].includes(Number(req.body.days)) ? Number(req.body.days) : 1;
+      await db.execute('UPDATE users SET account_status=\'deactivated\', deactivated_until=DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? DAY) WHERE id=? AND role <> \'admin\'', [days,id]);
+      await db.execute("DELETE FROM sessions WHERE session_data LIKE ?", [`%\"id\":${id}%`]);
+    } else if (action === 'delete') {
+      const registry = require('../utils/shareStore').createShareStore(path.join(__dirname, '../uploads/shares.json'));
+      const uploads = path.resolve(__dirname, '../uploads');
+      const ownedFiles = [];
+      registry.updateShares((shares) => {
+        for (const [key, share] of Object.entries(shares)) {
+          if (String(share.ownerId) !== String(id)) continue;
+          const storedName = path.basename(String(share.storedName || ''));
+          if (/^[a-f0-9]{32}$/.test(storedName)) ownedFiles.push(path.join(uploads, storedName));
+          delete shares[key];
+        }
+        return true;
+      });
+      for (const filePath of ownedFiles) if (path.dirname(filePath) === uploads) fs.rmSync(filePath, { force: true });
+      await db.execute('DELETE FROM users WHERE id=? AND role <> \'admin\'', [id]);
+    }
+    else return res.sendStatus(404);
+    res.redirect('/admin/users');
+  } catch (error) { next(error); }
+});
+router.post('/settings', async (req,res,next) => {
+  try {
+    const fields = { max_file_size_bytes: '1073741824', guest_max_file_size_bytes: '5242880', guest_uploads_enabled: req.body.guest_uploads_enabled === '1' ? '1' : '0' };
+    for (const [key, fallback] of Object.entries(fields)) {
+      const value = key === 'guest_uploads_enabled' ? fallback : String(Math.max(1, Math.min(Number(req.body[key]) || Number(fallback), 1073741824 * 5)));
+      await db.execute('INSERT INTO admin_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)', [key,value]);
+    }
+    res.redirect('/admin/settings');
+  } catch(error) { next(error); }
+});
+module.exports = router;

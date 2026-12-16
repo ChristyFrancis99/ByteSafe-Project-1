@@ -14,6 +14,7 @@ const MySQLSessionStore = require('./config/sessionStore');
 const fileRoutes = require('./routes/fileRoutes');
 const authRoutes = require('./routes/auth');
 const fileController = require('./controllers/fileController');
+const adminRoutes = require('./routes/admin');
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -80,6 +81,7 @@ app.use(helmet({
 app.use(express.urlencoded({ extended: false, limit: '20kb', parameterLimit: 20 }));
 app.use('/css', express.static(path.join(__dirname, 'css'), { maxAge: isProduction ? '1h' : 0 }));
 app.use('/assets', express.static(path.join(__dirname, 'assets'), { maxAge: isProduction ? '1h' : 0 }));
+app.use('/js', express.static(path.join(__dirname, 'js'), { maxAge: isProduction ? '1h' : 0 }));
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'assets', 'images', 'bytesafe.svg')));
 
 app.set('view engine', 'ejs');
@@ -118,6 +120,7 @@ app.get('/', (req, res) => {
   if (Object.hasOwn(req.query, 'key')) return fileController.renderShare(req, res);
   res.render('home', { message: typeof req.query.message === 'string' ? req.query.message : null });
 });
+app.get('/waiting', (req, res) => res.render('waiting'));
 
 const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -135,6 +138,7 @@ const signupRateLimit = rateLimit({
 });
 
 app.use('/', authRoutes({ authRateLimit, signupRateLimit }));
+app.use('/admin', adminRoutes);
 app.use('/', fileRoutes);
 
 app.use((req, res) => res.status(404).render('404', { url: req.originalUrl }));

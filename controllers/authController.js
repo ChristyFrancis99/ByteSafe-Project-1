@@ -84,7 +84,7 @@ exports.googleCallback = async (req, res, next) => {
       return res.redirect('/login?error=' + encodeURIComponent('Use a verified Google email address to continue.'));
     }
 
-    const [rows] = await db.execute('SELECT id, name, username, email FROM users WHERE email = ? LIMIT 1', [email]);
+    const [rows] = await db.execute('SELECT id, name, username, email, role, account_status FROM users WHERE email = ? LIMIT 1', [email]);
     let user = rows[0];
     if (!user) {
       const base = (email.split('@')[0].replace(/[^A-Za-z0-9._-]/g, '').slice(0, 20) || 'googleuser').padEnd(3, '_');
@@ -100,9 +100,10 @@ exports.googleCallback = async (req, res, next) => {
         'INSERT INTO users (name, username, email, password, personal_key) VALUES (?, ?, ?, ?, ?)',
         [name, username, email, unusablePassword, personalKey]
       );
-      user = { id: result.insertId, name, username, email };
+      user = { id: result.insertId, name, username, email, role: 'user', account_status: 'pending' };
     }
 
+    if (user.account_status && user.account_status !== 'approved') return res.redirect('/waiting');
     req.session.regenerate((error) => {
       if (error) return next(error);
       req.session.user = { id: user.id, name: user.name, username: user.username, email: user.email };
@@ -138,14 +139,7 @@ exports.signup = async (req, res, next) => {
       [name, username, email, hashedPassword, personalKey]
     );
 
-    return req.session.regenerate((sessionError) => {
-      if (sessionError) return next(sessionError);
-      req.session.user = { id: result.insertId, name, username, email };
-      req.session.save((saveError) => {
-        if (saveError) return next(saveError);
-        return res.redirect('/dashboard');
-      });
-    });
+      return res.redirect('/waiting');
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).render('Signup', { error: 'That username or email is already registered. Choose a different username or email.' });
@@ -164,7 +158,7 @@ exports.login = async (req, res, next) => {
     const { identifier, password } = validation.value;
 
     const [rows] = await db.execute(
-      'SELECT id, name, username, email, password FROM users WHERE username = ? OR email = ? LIMIT 1',
+      'SELECT id, name, username, email, password, role, account_status, deactivated_until FROM users WHERE username = ? OR email = ? LIMIT 1',
       [identifier, identifier.toLowerCase()]
     );
     const user = rows[0];
@@ -172,6 +166,7 @@ exports.login = async (req, res, next) => {
     if (!valid) {
       return res.status(401).render('login', { error: 'Invalid username or password.' });
     }
+    if (user.account_status !== 'approved' && user.role !== 'admin') return res.redirect('/waiting');
 
     // Regenerate session on authentication to prevent session fixation.
     req.session.regenerate((err) => {
