@@ -9,7 +9,6 @@
       <h1 id="auth-title">Welcome Back</h1>
       <p class="auth-intro">Log in to continue sharing files.</p>
       <% if (error) { %><p class="form-message" role="alert"><%= error %></p><% } %>
-      <a class="google-signin" href="/auth/google"><span class="google-mark" aria-hidden="true">G</span>Continue with Google</a>
       <div class="auth-divider" role="presentation"><span>or log in with email</span></div>
       <form class="auth-form" action="/login" method="POST">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">

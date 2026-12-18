@@ -9,7 +9,6 @@
       <h1 id="auth-title">Create Your Account</h1>
       <p class="auth-intro">Get started with file sharing and download limits.</p>
       <% if (error) { %><p class="form-message" role="alert"><%= error %></p><% } %>
-      <a class="google-signin" href="/auth/google"><span class="google-mark" aria-hidden="true">G</span>Sign up with Google</a>
       <div class="auth-divider" role="presentation"><span>or create an account with email</span></div>
       <form class="auth-form" action="/signup" method="POST">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
