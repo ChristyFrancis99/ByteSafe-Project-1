@@ -1,0 +1,4 @@
+@import '../../css/public.css';
+@import '../../css/auth.css';
+
+/* The existing stylesheets remain the visual source of truth during migration. */

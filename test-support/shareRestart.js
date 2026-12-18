@@ -32,7 +32,7 @@ async function run() {
     const records = JSON.parse(fs.readFileSync(path.join(root, 'uploads', 'shares.json'), 'utf8'));
     const [key] = Object.keys(records).filter(k => k !== 'legacy');
     assert.ok(key);
-    const page = await client.get('/?key=' + key);
+    const page = await client.apiShare(key);
     const response = await client.download(key);
     if (action === 'active') {
       assert.equal(page.status, 200);

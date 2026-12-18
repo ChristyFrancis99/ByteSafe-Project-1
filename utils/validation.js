@@ -24,8 +24,8 @@ function validateSignup(input) {
   if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
     return { error: 'Enter a valid email address.' };
   }
-  if ([...password].length < 12 || Buffer.byteLength(password, 'utf8') > 72) {
-    return { error: 'Password must be at least 12 characters and no more than 72 UTF-8 bytes.' };
+  if ([...password].length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+    return { error: 'Password must be at least 8 characters and no more than 72 UTF-8 bytes.' };
   }
   return { value: { name, username, email, password } };
 }
@@ -67,8 +67,8 @@ function validatePasswordChange(input) {
   if (!currentPassword || !newPassword || !confirmPassword) {
     return { error: 'Enter your current password, new password, and confirmation.' };
   }
-  if ([...newPassword].length <= 8 || Buffer.byteLength(newPassword, 'utf8') > 72) {
-    return { error: 'Your new password must be more than 8 characters and no more than 72 UTF-8 bytes.' };
+  if ([...newPassword].length < 8 || Buffer.byteLength(newPassword, 'utf8') > 72) {
+    return { error: 'Your new password must be at least 8 characters and no more than 72 UTF-8 bytes.' };
   }
   if (newPassword !== confirmPassword) {
     return { error: 'New password and confirmation do not match.' };

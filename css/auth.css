@@ -1,4 +1,8 @@
-:root {
+.auth-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
   color-scheme: light;
   font-family: Inter, "Segoe UI", Arial, sans-serif;
   color: #17213b;
@@ -12,25 +16,25 @@
 * {
   box-sizing: border-box;
 }
-body {
+body.auth-page {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   min-height: 100svh;
   margin: 0;
 }
-a {
+.auth-page a {
   color: var(--blue);
   text-decoration: none;
 }
-a:hover {
+.auth-page a:hover {
   color: var(--blue-dark);
 }
-button,
-input {
+.auth-page button,
+.auth-page input {
   font: inherit;
 }
-:focus-visible {
+.auth-page :focus-visible {
   outline: 3px solid rgba(91, 104, 245, 0.28);
   outline-offset: 3px;
 }
@@ -52,11 +56,11 @@ input {
   aspect-ratio: 1122 / 1402;
   width: 100%;
   border-radius: 22px;
-  background: url("/assets/images/friendly-file-sharing-collaboration.png")
+  background: url("../assets/images/friendly-file-sharing-collaboration.png")
     center / contain no-repeat;
 }
 .signup-page .auth-layout::before {
-  background-image: url("/assets/images/friendly-file-sharing-collaboration-1.png");
+  background-image: url("../assets/images/friendly-file-sharing-collaboration-1.png");
 }
 .auth-brand {
   display: inline-flex;
@@ -271,7 +275,7 @@ body.signup-page .auth-submit {
 /* The wide scene has a blank right half for the registration form. */
 @media (min-width: 1200px) {
   .signup-page .auth-main {
-    background: url("/assets/images/collaborative-file-sharing-scene.png") left
+    background: url("../assets/images/collaborative-file-sharing-scene.png") left
       bottom / contain no-repeat;
   }
   .signup-page .auth-layout {
@@ -302,9 +306,9 @@ body.signup-page .auth-submit {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  body.auth-page *,
+  body.auth-page *::before,
+  body.auth-page *::after {
     transition-duration: 0.01ms !important;
   }
 }

@@ -61,14 +61,16 @@ function forbidTransfers(t) {
   });
 }
 
-test('active and legacy recipients get the form and the correct expiration label', async () => {
+test('active and legacy share APIs return safe file details and expiration', async () => {
   for (const key of ['active', 'legacy']) {
-    const response = await fetch(base + '/?key=' + key);
+    const response = await fetch(base + '/api/share?key=' + key);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'private, no-store');
-    const html = await response.text();
-    assert.match(html, /form action="\/download"/);
-    assert.ok(html.includes(key === 'active' ? new Date(deadline).toUTCString() : 'No automatic expiration'));
+    const payload = await response.json();
+    assert.equal(payload.status, 'available');
+    assert.equal(payload.share.key, key);
+    assert.equal(payload.share.expiresAt, key === 'active' ? new Date(deadline).toISOString() : null);
+    assert.doesNotMatch(JSON.stringify(payload), /storedName|fixture-content|uploads[\\/]/i);
   }
 });
 
@@ -76,12 +78,12 @@ test('expired and invalid public links return only a generic 410 without a downl
   const before = snapshot();
   t.mock.timers.tick(1);
   for (const key of ['active', 'expired', ...Object.keys(invalid)]) {
-    const response = await fetch(base + '/?key=' + key);
+    const response = await fetch(base + '/api/share?key=' + key);
     assert.equal(response.status, 410);
-    const html = await response.text();
-    assert.ok(html.includes(invalidLink));
-    assert.doesNotMatch(html, /<form|secure_key|sample\.jpg|Example photo|Sample description|fixture-content|private-invalid-value/);
-    assert.ok(!html.includes(root));
+    const payload = await response.json();
+    assert.equal(payload.error, invalidLink);
+    assert.doesNotMatch(JSON.stringify(payload), /sample\.jpg|Example photo|Sample description|fixture-content|private-invalid-value|uploads[\\/]/);
+    assert.ok(!JSON.stringify(payload).includes(root));
   }
   assert.equal(snapshot(), before);
 });
@@ -89,11 +91,10 @@ test('expired and invalid public links return only a generic 410 without a downl
 test('missing records, missing files and exhausted public shares keep their existing responses', async () => {
   seed({ missingFile: { ...active, storedName: 'absent' }, exhausted: { ...active, remainingDownloads: 0 } });
   for (const key of ['unknown', 'missingFile', 'exhausted']) {
-    const response = await fetch(base + '/?key=' + key);
+    const response = await fetch(base + '/api/share?key=' + key);
     assert.equal(response.status, key === 'exhausted' ? 410 : 404);
-    const html = await response.text();
-    assert.doesNotMatch(html, /form action="\/download"/);
-    if (key === 'exhausted') assert.match(html, /Download limit reached/);
+    const payload = await response.json();
+    if (key === 'exhausted') assert.equal(payload.status, 'limit-reached');
   }
 });
 
@@ -112,8 +113,8 @@ test('active and legacy downloads reserve one allowance each and preserve all ot
 
 test('opening an active share cannot authorize a later form submission at the deadline', async (t) => {
   const { get, download } = await client(t);
-  const page = await get('/?key=active');
-  const csrf = (await page.text()).match(/name="_csrf" value="([^"]+)"/)[1];
+  const page = await get('/api/share?key=active');
+  const csrf = (await page.json()).csrfToken;
   const before = snapshot();
   forbidTransfers(t);
   t.mock.timers.tick(1);
@@ -221,9 +222,9 @@ test('dashboard retains owned records and ordering but offers only available lin
     other: { ...active, ownerId: '8' }
   });
   let model;
-  controller.renderHome(
-    { session: { user: { id: 7 } }, query: { key: 'expired' } },
-    { render: (view, locals) => { model = locals; } }
+  controller.dashboardData(
+    { session: { user: { id: 7, name: 'Fixture user', username: 'fixture' } }, query: { key: 'expired' } },
+    { locals: { csrfToken: 'fixture-token' }, set() { return this; }, json: (payload) => { model = payload; } }
   );
   assert.equal(model.shareKey, null);
   assert.deepEqual(model.shares.map((item) => item.key), ['expired', 'active', 'exhausted', 'malformed', 'legacy']);
@@ -236,15 +237,16 @@ test('dashboard retains owned records and ordering but offers only available lin
   assert.equal(model.shares[0].name, expired.displayName);
   assert.equal(model.shares[0].description, expired.description);
   assert.equal(model.shares[3].expiresAt, null);
-  const { get } = await client(t, 7);
+  const { get, apiDashboard } = await client(t, 7);
   const response = await get('/dashboard?key=expired');
   assert.equal(response.status, 200);
-  const html = await response.text();
-  assert.match(html, /Expired/);
-  assert.match(html, /Unavailable/);
-  assert.doesNotMatch(html, /SHARE LINK READY|private-invalid-value/);
-  assert.deepEqual([...html.matchAll(/data-share-key="([^"]+)"/g)].map((match) => match[1]), ['active', 'legacy']);
-  assert.match(await (await get('/dashboard?key=active')).text(), /SHARE LINK READY/);
+  assert.match(await response.text(), /id="root"/);
+  const dataResponse = await apiDashboard('/api/dashboard?key=expired');
+  const dashboardData = await dataResponse.json();
+  assert.equal(dashboardData.shareKey, null);
+  assert.deepEqual(dashboardData.shares.map((item) => item.key), ['expired', 'active', 'exhausted', 'malformed', 'legacy']);
+  const activeResponse = await apiDashboard('/api/dashboard?key=active');
+  assert.equal((await activeResponse.json()).shareKey, 'active');
   assert.equal(snapshot(), before);
 });
 
@@ -275,9 +277,10 @@ test('an authorized transfer can finish across the boundary but a second request
 
 test('uploads and the share registry are private and the GET download route only redirects', async (t) => {
   const { get } = await client(t, 7);
-  for (const url of ['/uploads/fixture-content', '/uploads/shares.json', '/multi_download']) {
+  for (const url of ['/uploads/fixture-content', '/uploads/shares.json']) {
     assert.equal((await get(url)).status, 404);
   }
+  assert.match(await (await get('/multi_download')).text(), /id="root"/);
   const redirect = await get('/download');
   assert.equal(redirect.status, 302);
   assert.equal(redirect.headers.get('location'), '/dashboard#download-workspace');

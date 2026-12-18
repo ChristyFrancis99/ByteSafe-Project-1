@@ -61,16 +61,16 @@ test('dashboard includes only the signed-in user shares and classifies common do
     }
   });
 
-  let rendered;
-  fileController.renderHome(
-    { session: { user: { id: 7 } }, query: {} },
-    { render: (template, locals) => { rendered = { template, locals }; } }
+  let apiPayload;
+  fileController.dashboardData(
+    { session: { user: { id: 7, name: 'User', username: 'user' } }, query: {} },
+    { locals: { csrfToken: 'test-token' }, set() { return this; }, json: (payload) => { apiPayload = payload; } }
   );
-
-  assert.equal(rendered.template, 'index');
-  assert.deepEqual(rendered.locals.shares.map((share) => share.key), ['own']);
-  assert.equal(rendered.locals.shares[0].category, 'document');
-  assert.equal(rendered.locals.shares[0].sizeLabel, '1.5 KB');
+  assert.deepEqual(apiPayload.shares.map((share) => share.key), ['own']);
+  assert.equal(apiPayload.shares[0].category, 'document');
+  assert.equal(apiPayload.shares[0].sizeLabel, '1.5 KB');
+  assert.equal(apiPayload.csrfToken, 'test-token');
+  assert.doesNotMatch(JSON.stringify(apiPayload), /storedName|filePath|uploads[\\/]/i);
 });
 
 test('file previews are restricted to the share owner and supported formats', (t) => {

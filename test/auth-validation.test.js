@@ -16,6 +16,7 @@ test('signup validates fields and normalizes email', () => {
 
 test('signup rejects short passwords, malformed usernames, and unexpected fields', () => {
   assert.ok(validateSignup({ name: 'A', username: 'ok_name', email: 'a@example.com', password: 'short' }).error);
+  assert.ok(validateSignup({ name: 'A', username: 'ok_name', email: 'a@example.com', password: '12345678' }).value);
   assert.ok(validateSignup({ name: 'A', username: 'bad username', email: 'a@example.com', password: 'long enough password' }).error);
   assert.ok(validateSignup({ name: 'A', username: 'valid_name', email: 'a@example.com', password: 'long enough password', admin: 'true' }).error);
 });

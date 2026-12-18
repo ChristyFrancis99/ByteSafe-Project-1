@@ -63,27 +63,43 @@ async function uploadShare(client, duration) {
   return key;
 }
 
-test('the active dashboard submits one required duration with a 24-hour UI default', async (t) => {
+test('production dashboard route serves the React shell', async (t) => {
   const { app } = await fixture(t);
   const client = await app.client(t, 7);
   const page = await client.get('/dashboard');
   assert.equal(page.status, 200);
   const html = await page.text();
-  const upload = html.match(/<form id="upload-form"[\s\S]*?<\/form>/)[0];
-  assert.match(upload, /action="\/upload" method="POST" enctype="multipart\/form-data"/);
-  assert.equal(upload.match(/name="expiryDuration"/g).length, 1);
-  assert.match(upload, /<label for="expiry-duration">/);
-  assert.match(upload, /id="expiry-duration" name="expiryDuration" required aria-describedby="link-limits-help"/);
-  const options = upload.match(/<select id="expiry-duration"[\s\S]*?<\/select>/)[0];
-  assert.deepEqual([...options.matchAll(/<option value="([^"]+)"\s*(selected)?>([^<]+)<\/option>/g)]
-    .map(([, value, selected, label]) => [value, Boolean(selected), label]), [
-    ['1h', false, '1 hour'], ['24h', true, '24 hours'], ['7d', false, '7 days']
-  ]);
-  assert.match(upload, /name="_csrf"/);
-  assert.match(html, /request\.send\(new FormData\(form\)\)/);
+  assert.match(html, /id="root"/);
+  assert.match(html, /assets\/index-.*\.js/);
 });
 
-test('all three durations persist complete server-timed records and render the saved deadline', async (t) => {
+test('React dashboard API lists owned shares and reuses protected upload and download flows', async (t) => {
+  const f = await fixture(t);
+  const owner = await f.app.client(t, 7);
+  const visitor = await f.app.client(t);
+  assert.equal((await visitor.apiDashboard()).status, 401);
+
+  const uploaded = await owner.apiUpload(form('24h'));
+  assert.equal(uploaded.status, 201);
+  const { shareKey } = await uploaded.json();
+  assert.match(shareKey, /^[\w-]{32}$/);
+
+  const dashboard = await owner.apiDashboard(`/api/dashboard?key=${shareKey}`);
+  assert.equal(dashboard.status, 200);
+  const data = await dashboard.json();
+  assert.equal(data.shareKey, shareKey);
+  assert.deepEqual(data.shares.map((share) => share.key), [shareKey, 'legacy']);
+  assert.doesNotMatch(JSON.stringify(data), /storedName|uploads[\\/]/i);
+
+  const download = await owner.apiDownload(shareKey);
+  assert.equal(download.status, 200);
+  assert.match(download.headers.get('content-disposition'), /attachment/i);
+  assert.equal(await download.text(), content);
+  assert.equal(f.read()[shareKey].remainingDownloads, 2);
+  assert.equal((await owner.apiUpload(form('24h'), 'invalid')).status, 403);
+});
+
+test('all three durations persist complete server-timed records and return saved deadline data', async (t) => {
   const f = await fixture(t);
   const client = await f.app.client(t, 7);
   for (const [duration, expiresAt] of [
@@ -100,11 +116,11 @@ test('all three durations persist complete server-timed records and render the s
       expiryDuration: duration, lifecycleVersion: 1, createdAt: new Date(start).toISOString(), expiresAt
     });
     assert.equal(fs.readFileSync(path.join(f.directory, record.storedName), 'utf8'), content);
-    const html = await (await client.get('/dashboard?key=' + key)).text();
-    const panel = html.match(/<section class="share-success"[\s\S]*?<\/section>/)[0];
-    assert.ok(panel.includes('datetime="' + expiresAt + '"'));
-    assert.ok(panel.includes('data-share-key="' + key + '"'));
-    assert.match(panel, /3 downloads left/);
+    const apiResponse = await client.apiDashboard('/api/dashboard?key=' + key);
+    const panel = await apiResponse.json();
+    assert.equal(panel.createdShare.expiresAt, expiresAt);
+    assert.equal(panel.createdShare.key, key);
+    assert.equal(panel.createdShare.remainingDownloads, 3);
   }
   assert.deepEqual(f.read().legacy, legacy);
   assert.equal(Object.keys(f.read()).length, 4);
@@ -147,7 +163,7 @@ test('non-string values are rejected and cleanup cannot target another directory
   const outside = path.join(f.root, filename);
   fs.writeFileSync(outside, 'protected');
   const log = t.mock.method(console, 'error', () => {});
-  const response = { status(code) { assert.equal(code, 400); return this; }, render: t.mock.fn() };
+  const response = { status(code) { assert.equal(code, 400); return this; }, json: t.mock.fn() };
   const invalid = [null, 24, false, ['1h'], { value: '24h' }];
   for (const expiryDuration of invalid) {
     for (const target of [outside, f.registry]) {
@@ -157,7 +173,7 @@ test('non-string values are rejected and cleanup cannot target another directory
       }, response);
     }
   }
-  assert.equal(response.render.mock.callCount(), invalid.length * 2);
+  assert.equal(response.json.mock.callCount(), invalid.length * 2);
   assert.equal(log.mock.callCount(), invalid.length * 2);
   assert.equal(fs.readFileSync(outside, 'utf8'), 'protected');
   f.assertUnchanged();
@@ -207,9 +223,9 @@ test('authentication and CSRF still run before multipart processing', async (t) 
   f.assertUnchanged();
 });
 
-test('invalid download limits, a second file and uploads over 50 MiB remain rejected', async (t) => {
+test('invalid download limits, duplicate file parts, the 5 MiB homepage cap and registered 1 GiB cap remain enforced', async (t) => {
   const f = await fixture(t);
-  const { upload } = await f.app.client(t, 7);
+  const { upload, homeUpload } = await f.app.client(t, 7);
   for (const limit of ['0', '11']) {
     const body = form('7d');
     body.set('limit', limit);
@@ -223,8 +239,11 @@ test('invalid download limits, a second file and uploads over 50 MiB remain reje
   const log = t.mock.method(console, 'error', () => {});
   assert.ok((await upload(double)).status >= 400);
   f.assertUnchanged();
-  assert.ok((await upload(form('24h', new Uint8Array(50 * 1024 * 1024 + 1)))).status >= 400);
-  assert.deepEqual(log.mock.calls.map((call) => call.arguments[1]), ['LIMIT_UNEXPECTED_FILE', 'LIMIT_FILE_SIZE']);
+  const largeHome = await homeUpload(form('24h', new Uint8Array(5 * 1024 * 1024 + 1)));
+  assert.equal(largeHome.status, 413);
+  assert.match((await largeHome.json()).error, /up to 5 MB/);
+  assert.equal(require('../routes/fileRoutes').registeredUploadLimitBytes, 1024 * 1024 * 1024);
+  assert.deepEqual(log.mock.calls.map((call) => call.arguments[1]), ['LIMIT_UNEXPECTED_FILE']);
   f.assertUnchanged();
 });
 
@@ -237,11 +256,11 @@ test('a new share survives restart and expires across access routes without cons
   t.mock.timers.tick(3600000 - 1);
   const owner = await app.client(t, 7);
   const other = await app.client(t, 8);
-  const shareUrl = '/?key=' + key;
+  const shareUrl = '/api/share?key=' + key;
   const preview = '/preview/' + key;
   const page = await owner.get(shareUrl);
   assert.equal(page.status, 200);
-  assert.ok((await page.text()).includes(new Date(record.expiresAt).toUTCString()));
+  assert.ok((await page.json()).share.expiresAt === record.expiresAt);
   assert.equal((await owner.get('/uploads/' + record.storedName)).status, 404);
   assert.equal((await other.get(preview)).status, 404);
   assert.equal(await (await owner.get(preview)).text(), content);
@@ -252,7 +271,7 @@ test('a new share survives restart and expires across access routes without cons
     t.mock.timers.tick(tick);
     const expired = await owner.get(shareUrl);
     assert.equal(expired.status, 410);
-    assert.match(await expired.text(), /This link is invalid or has expired/);
+    assert.match((await expired.json()).error, /This link is invalid or has expired/);
     assert.equal((await owner.get(preview)).status, 410);
     assert.equal((await other.get(preview)).status, 404);
     const rejected = await owner.download(key);
@@ -261,9 +280,10 @@ test('a new share survives restart and expires across access routes without cons
     const redirect = await owner.download(key, { xhr: false });
     assert.equal(redirect.status, 302);
     assert.match(redirect.headers.get('location'), /expired/);
-    const dashboard = await (await owner.get('/dashboard?key=' + key)).text();
-    assert.match(dashboard, /Expired/);
-    assert.doesNotMatch(dashboard, /SHARE LINK READY/);
+    const dashboard = await owner.apiDashboard('/api/dashboard?key=' + key);
+    const dashboardData = await dashboard.json();
+    assert.equal(dashboardData.shareKey, null);
+    assert.equal(dashboardData.shares.find((share) => share.key === key).isExpired, true);
     assert.equal(f.snapshot(), before);
   }
   assert.equal(fs.readFileSync(path.join(f.directory, record.storedName), 'utf8'), content);

@@ -91,12 +91,13 @@ function getOwnedShares(userId) {
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
-exports.renderHome = (req, res) => {
-  const shares = req.session.user ? getOwnedShares(req.session.user.id) : [];
+exports.dashboardData = (req, res) => {
+  const shares = getOwnedShares(req.session.user.id);
   const requestedKey = typeof req.query.key === 'string' ? req.query.key : null;
   const createdShare = shares.find((share) => share.key === requestedKey && share.canDownload);
-  res.render('index', {
-    activePage: 'dashboard',
+  res.set('Cache-Control', 'private, no-store').json({
+    user: { name: req.session.user.name || req.session.user.username, username: req.session.user.username },
+    csrfToken: res.locals.csrfToken,
     shareKey: createdShare?.key ?? null,
     createdShare,
     message: typeof req.query.message === 'string' ? req.query.message : null,
@@ -104,34 +105,32 @@ exports.renderHome = (req, res) => {
   });
 };
 
-exports.renderShare = (req, res) => {
+exports.getShareData = (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   const key = typeof req.query.key === 'string' && req.query.key.length <= 80 ? req.query.key : '';
   const share = key ? findShare(readShares(), key) : null;
   const lifecycleStatus = share && getShareStatus(share);
   if (share && !canDownload(lifecycleStatus) && lifecycleStatus !== 'limit-reached') {
-    return res.status(410).render('error', { error: INVALID_LINK });
+    return res.status(410).json({ error: INVALID_LINK });
   }
   const storedName = share ? path.basename(String(share.storedName || '')) : '';
   const filePath = storedName ? path.join(uploadDirectory, storedName) : '';
   if (!share || !storedName || !fs.existsSync(filePath)) {
-    return res.status(404).render('share', { share: null, status: 'unavailable' });
+    return res.status(404).json({ status: 'unavailable', error: 'The file could not be found, or this share link is invalid.' });
   }
-
   const stats = fs.statSync(filePath);
   const extension = path.extname(String(share.originalName || '')).toLowerCase();
-  const result = {
-    key,
-    name: path.basename(String(share.displayName || share.originalName || 'Shared file')),
-    fileName: path.basename(String(share.originalName || 'Shared file')),
-    description: typeof share.description === 'string' ? share.description : '',
-    type: extension ? extension.slice(1).toUpperCase() : 'FILE',
-    sizeLabel: formatFileSize(stats.size),
-    remainingDownloads: share.remainingDownloads,
-    expiresAt: share.expiresAt ?? null
-  };
-  const status = canDownload(lifecycleStatus) ? 'available' : 'limit-reached';
-  return res.status(status === 'available' ? 200 : 410).render('share', { share: result, status });
+  const shareStatus = canDownload(lifecycleStatus) ? 'available' : 'limit-reached';
+  return res.status(shareStatus === 'available' ? 200 : 410).json({
+    status: shareStatus,
+    share: {
+      key, name: path.basename(String(share.displayName || share.originalName || 'Shared file')),
+      fileName: path.basename(String(share.originalName || 'Shared file')),
+      description: typeof share.description === 'string' ? share.description : '',
+      type: extension ? extension.slice(1).toUpperCase() : 'FILE', sizeLabel: formatFileSize(stats.size),
+      remainingDownloads: Number(share.remainingDownloads) || 0, expiresAt: share.expiresAt ?? null
+    }, csrfToken: res.locals.csrfToken
+  });
 };
 
 // Only discard the current Multer disk upload. Never use a client-supplied name
@@ -151,10 +150,15 @@ function discardRejectedUpload(file) {
 }
 
 exports.uploadFile = (req, res) => {
+  const isApi = typeof req.path === 'string' && req.path.startsWith('/api/');
+  const uploadError = (message, status = 400) => res.status(status).json({ error: message });
+  const uploadMessage = (message) => isApi
+    ? res.status(400).json({ error: message })
+    : res.redirect('/dashboard?message=' + encodeURIComponent(message));
   const file = req.file;
   if (!hasOnlyFields(req.body, ['_csrf', 'limit', 'name', 'description', 'expiryDuration'])) {
     discardRejectedUpload(file);
-    return res.status(400).render('error', { error: 'The submitted form contains unexpected fields.' });
+    return uploadError('The submitted form contains unexpected fields.');
   }
   const { expiryDuration } = req.body;
   const requestedLimit = typeof req.body.limit === 'string' && /^[1-9]$|^10$/.test(req.body.limit)
@@ -164,26 +168,26 @@ exports.uploadFile = (req, res) => {
   const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
 
   if (!file) {
-    return res.redirect('/dashboard?message=' + encodeURIComponent('Choose a file to upload.'));
+    return uploadMessage('Choose a file to upload.');
   }
 
   if (!validateExpiryOption(expiryDuration)) {
     discardRejectedUpload(file);
-    return res.status(400).render('error', { error: 'Choose a valid link expiry duration.' });
+    return uploadError('Choose a valid link expiry duration.');
   }
 
   if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > MAX_DOWNLOAD_LIMIT) {
     discardRejectedUpload(file);
-    return res.redirect('/dashboard?message=' + encodeURIComponent(`Choose a download limit from 1 to ${MAX_DOWNLOAD_LIMIT}.`));
+    return uploadMessage(`Choose a download limit from 1 to ${MAX_DOWNLOAD_LIMIT}.`);
   }
 
   if (!displayName || [...displayName].length > 100 || /[\\/\u0000-\u001f\u007f]/.test(displayName)) {
     discardRejectedUpload(file);
-    return res.redirect('/dashboard?message=' + encodeURIComponent('Enter a share name of up to 100 characters.'));
+    return uploadMessage('Enter a share name of up to 100 characters.');
   }
   if ([...description].length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(description)) {
     discardRejectedUpload(file);
-    return res.redirect('/dashboard?message=' + encodeURIComponent('Keep the description under 500 characters.'));
+    return uploadMessage('Keep the description under 500 characters.');
   }
 
   let key;
@@ -207,9 +211,10 @@ exports.uploadFile = (req, res) => {
   } catch {
     discardRejectedUpload(file);
     console.error('Could not save share record.');
-    return res.status(500).render('error', { error: 'The share could not be created. Please try again.' });
+    return uploadError('The share could not be created. Please try again.', 500);
   }
 
+  if (isApi) return res.status(201).json({ shareKey: key });
   res.redirect('/dashboard?key=' + encodeURIComponent(key));
 };
 

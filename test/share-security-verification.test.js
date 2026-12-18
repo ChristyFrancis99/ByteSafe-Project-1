@@ -44,7 +44,7 @@ async function fixture(t) {
   return { ...files, ...server, ...await server.client(t, 7) };
 }
 
-test('share stat failures return a generic HTML 500 in development and production', async (t) => {
+test('share stat failures return a generic JSON 500 in development and production', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: deadline - 1 });
   const files = storage();
   t.after(files.remove);
@@ -71,14 +71,14 @@ test('share stat failures return a generic HTML 500 in development and productio
       process.env = env;
     }
     try {
-      const response = await fetch(server.base + '/?key=timed');
+      const response = await fetch(server.base + '/api/share?key=timed');
       assert.equal(response.status, 500);
-      assert.match(response.headers.get('content-type'), /^text\/html/);
+      assert.match(response.headers.get('content-type'), /^application\/json/);
       assert.equal(response.headers.get('cache-control'), 'private, no-store');
-      const html = await response.text();
-      assert.ok(!html.includes(files.root), mode);
-      assert.doesNotMatch(html, /private diagnostic|EACCES|private description|sample\.jpg|at .*fileController/);
-      assert.match(html, /Something went wrong\. Please try again\./);
+      const body = await response.text();
+      assert.ok(!body.includes(files.root), mode);
+      assert.doesNotMatch(body, /private diagnostic|EACCES|private description|sample\.jpg|at .*fileController/);
+      assert.deepEqual(JSON.parse(body), { error: 'Something went wrong. Please try again.' });
     } finally {
       await server.close();
     }
@@ -105,9 +105,9 @@ test('safe validation messages and expired share responses remain distinct', asy
   assert.equal(invalid.status, 400);
   assert.match(await invalid.text(), /Choose a valid link expiry duration/);
   t.mock.timers.tick(1);
-  const expired = await f.get('/?key=timed');
+  const expired = await f.apiShare('timed');
   assert.equal(expired.status, 410);
-  assert.match(await expired.text(), /This link is invalid or has expired/);
+  assert.deepEqual(await expired.json(), { error: 'This link is invalid or has expired.' });
   assert.deepEqual(f.read(), { timed: active });
 });
 
@@ -148,8 +148,8 @@ test('simultaneous requests consume exactly the available one or four downloads 
 
 test('concurrent requests recheck expiry at reservation even with a previously valid form', async (t) => {
   const f = await fixture(t);
-  const html = await (await f.get('/?key=timed')).text();
-  const csrf = html.match(/name="_csrf" value="([^"]+)"/)[1];
+  const share = await (await f.apiShare('timed')).json();
+  const csrf = share.csrfToken;
   const send = f.app.response.download;
   const starts = [];
   // The first reservation completes at T-1. Move to T before Express streams its bytes.
@@ -163,7 +163,7 @@ test('concurrent requests recheck expiry at reservation even with a previously v
   assert.equal(Date.now(), deadline);
   assert.equal((await f.get('/preview/timed')).status, 410);
   t.mock.timers.tick(1);
-  assert.equal((await f.get('/?key=timed')).status, 410);
+  assert.equal((await f.apiShare('timed')).status, 410);
   assert.equal((await f.download('timed')).status, 410);
   const stale = await f.download('timed', { xhr: false, csrf });
   assert.equal(stale.status, 302);

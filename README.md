@@ -1,17 +1,16 @@
 # ByteSafe
 
-ByteSafe is a file sharing web app built with Node.js, Express, EJS, and MySQL. A signed-in user can upload a file, set a download limit, and share a link with a recipient.
+ByteSafe is a React and Vite single-page frontend served by Node.js and Express 5, with MySQL-backed account and session storage. A signed-in user can upload a file, set an expiry and download limit, and share a link with a recipient.
 
 > **Current storage model:** uploaded files and share records are stored on the app host. File contents are not encrypted in the current upload/download flow.
 
 ## Features
 
 - Server checked administrator console at `/admin` with registration review and user status controls
-- New password and Google registrations wait for approval before accessing protected dashboards
 
 - Account signup and login with email or username
-- Optional Google OAuth sign-in
-- Dashboard upload for one file up to 50 MB
+- Homepage upload cap of 5 MB; the current endpoint still requires an approved signed-in account
+- Registered dashboard upload cap of 1 GiB per file
 - Share names, descriptions, and download limits from 1 to 10
 - Link expiry after 1 hour, 24 hours (default) or 7 days
 - Share links that recipients can open without an account
@@ -24,7 +23,7 @@ ByteSafe is a file sharing web app built with Node.js, Express, EJS, and MySQL. 
 
 For an existing database, apply `database/admin-migration.sql` once. The migration preserves current accounts as approved regular users. If the admin migration was already applied before the ban option was added, also apply `database/user-ban-migration.sql` once. Review the `users` table, then use the commented SQL at the bottom of the admin migration to promote a specific account to admin. Never assign roles from browser supplied email or profile data. New databases created from `database/schema.sql` include the admin fields and settings table; promote the first administrator manually after creating the account.
 
-The admin interface uses MySQL for role, approval and account status checks on every protected request. Usage totals and download events are not stored in this application's current share registry, so unavailable metrics are labeled as such. The settings form saves individual-file and guest restrictions; quota reset periods are undefined. Existing upload handling remains capped at 50 MB until the upload backend is updated to enforce the configurable 1 GB setting and per-user byte quotas. Permanent account deletion removes the account row, but uploaded files are not automatically purged.
+The admin interface uses MySQL for role, approval and account status checks on every protected request. Usage totals and download events are not stored in the current share registry, so unavailable metrics are labeled as such. The only admin setting currently persisted is the guest-upload flag; it is not enforced by the homepage upload endpoint, which continues to require an approved session. The disabled 5 GB quota fields in the legacy admin design were not implemented; current limits are 1 GiB per registered upload, 5 MB for the homepage endpoint, and 1–10 downloads per share. Permanent account deletion removes that user's share records and associated stored files.
 
 ## How a share works
 
@@ -85,8 +84,6 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 Copy the long value it prints into `SESSION_SECRET`, replacing the example value. Save and close Notepad. Leave the other database settings as shown (`sft_app`, `secure_file_transfer`, and `localhost`). Keep `.env` private; it contains passwords and is not committed to Git.
 
-Google sign-in is optional. You can leave `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` blank; email and password sign-in will still be available. To set up Google sign-in later, create Google OAuth credentials and use `http://localhost:3000/auth/google/callback` as the authorized callback URL.
-
 ### 3. Install and run ByteSafe
 
 In PowerShell, from the project folder, install the app packages:
@@ -110,7 +107,7 @@ $env:PORT = '3001'
 npm run dev
 ```
 
-Then visit [http://localhost:3001](http://localhost:3001). Google sign-in, if enabled, also needs its callback URL changed to use port 3001.
+Then visit [http://localhost:3001](http://localhost:3001).
 
 ## Implementation walkthrough
 
@@ -118,19 +115,19 @@ This section describes the current request flow in the order it happens.
 
 ### 1. Start the server and middleware
 
-`app.js` loads environment variables, configures Express and EJS, serves CSS and images, and installs Helmet, CSRF protection, sessions, and rate limits. It waits for the MySQL session store and database connection before listening on the configured port.
+`app.js` loads environment variables, installs Helmet, CSRF protection, sessions, rate limits and API routes, serves static assets and the Vite production build, and waits for MySQL before listening.
 
 ### 2. Create an account and start a session
 
-1. The signup and login pages are rendered from `views/Signup.ejs` and `views/login.ejs`.
-2. `routes/auth.js` sends requests to `controllers/authController.js`.
+1. React signup and login pages bootstrap a CSRF token from `GET /api/auth/csrf`.
+2. `routes/auth.js` sends JSON form requests to `controllers/authController.js`.
 3. The controller validates submitted data, checks unique email and username values, and hashes passwords with bcrypt.
 4. On successful login, the app regenerates the session and stores the signed-in user there.
 
 ### 3. Upload and create a share
 
-1. The signed-in user submits the dashboard form in `views/index.ejs`.
-2. After CSRF and session checks, Multer accepts one file up to 50 MiB under `uploads/`.
+1. The signed-in user submits the React dashboard form.
+2. After CSRF and session checks, Multer accepts one file up to 1 GiB under `uploads/` for registered users; the homepage endpoint remains capped at 5 MB.
 3. `controllers/fileController.js` rejects unexpected fields and validates the share name, description, download limit and required expiry duration.
 4. The server generates a random share key and saves the upload metadata, owner ID, download allowance and UTC deadline in `uploads/shares.json`.
 5. The dashboard displays the saved deadline and remaining downloads alongside the copy-link control.
@@ -144,7 +141,7 @@ This section describes the current request flow in the order it happens.
 
 ### 5. Update account settings
 
-The settings page submits profile, team, and password changes through `routes/fileRoutes.js` to `controllers/settingsController.js`. Changes require a valid signed-in session and CSRF token.
+The settings page submits profile, team, and password changes through `/api/settings` to `controllers/settingsController.js`. Changes require a valid signed-in session and CSRF token.
 
 ## Project structure
 
@@ -160,7 +157,6 @@ The settings page submits profile, team, and password changes through `routes/fi
 ├── test/                     # Node.js tests
 ├── uploads/                  # Runtime uploads and share metadata
 ├── utils/                    # Validation, errors, and encryption helper
-├── views/                    # EJS pages and partials
 ├── .env.example              # Environment variable template
 └── package.json              # Dependencies and scripts
 ```
@@ -169,20 +165,27 @@ The settings page submits profile, team, and password changes through `routes/fi
 
 ## Routes
 
-| Path | Purpose | Access |
-| --- | --- | --- |
-| `/` | Homepage, or recipient share page when `?key=` is provided | Public |
-| `/signup` | Create an account | Public |
-| `/login` | Sign in with email or username | Public |
-| `/auth/google` | Start optional Google OAuth | Public |
-| `/logout` | End the current session | Signed-in user, POST |
-| `/dashboard` | Upload and download workspace | Signed-in user |
-| `/dashboard/settings` | Profile, team, and password settings | Signed-in user |
-| `/preview/:key` | Preview an owned supported file | Signed-in user |
-| `/upload` | Process an upload | Signed-in user, POST |
-| `/download` | Process a share download | Public, POST |
+| Path                  | Purpose                                                    | Access               |
+| --------------------- | ---------------------------------------------------------- | -------------------- |
+| `/`                   | React homepage, or recipient share page when `?key=` is provided | Public            |
+| `/signup`             | Create an account                                          | Public               |
+| `/login`              | Sign in with email or username                             | Public               |
+| `/logout`             | End the current session                                    | Signed-in user, POST |
+| `/dashboard`          | Upload and download workspace                              | Signed-in user data  |
+| `/dashboard/settings` | Profile, team, and password settings                       | Signed-in user       |
+| `/preview/:key`       | Preview an owned supported file                            | Signed-in user       |
+| `/upload`             | Process an upload                                          | Signed-in user, POST |
+| `/download`           | Process a share download                                   | Public, POST         |
 
-The legacy `GET /upload` and `GET /download` paths redirect to the corresponding dashboard mode.
+Express serves the built React application for direct page navigation and refresh. The Vite development server proxies API, stylesheet and logout requests to Express.
+
+### API inventory
+
+- `GET /api/auth/csrf`, `POST /api/auth/login`, `POST /api/auth/signup`
+- `GET /api/dashboard`, `POST /api/dashboard/upload`, `POST /api/dashboard/download`
+- `POST /api/home/upload`, `GET /api/share?key=…`
+- `GET /api/settings`, `POST /api/settings`, `POST /api/settings/team/invite`, `POST /api/settings/team/remove`
+- `GET /api/admin/dashboard`, `POST /api/admin/users/:id/:action`, `POST /api/admin/settings`, `DELETE /api/admin/files/:key`
 
 ## Security and limitations
 
@@ -194,14 +197,18 @@ Current limitations:
 - Share metadata is stored in `uploads/shares.json`, not in MySQL.
 - [New shares expire automatically](docs/PHASE_3_SENDER_CONTROLLED_EXPIRY.md). Expiry blocks access and leaves the files on disk. Legacy shares without expiry metadata retain their existing lifetime.
 - Password-protected shares, QR codes, peer-to-peer transfers, and client-side encryption are not implemented in the active upload/download flow.
-- Google OAuth requires credentials in `.env`.
 
 For production, use HTTPS and secure MySQL connections. If the app is behind a reverse proxy, configure `TRUST_PROXY` with explicit trusted IP addresses or CIDRs; do not use a wildcard.
 
 ## Development commands
 
 ```sh
-npm run dev   # Start with the development file watcher
-npm start     # Start the app
-npm test      # Run the Node.js test suite
+npm install
+npm --prefix frontend install
+npm run build       # Build the React frontend for Express
+npm run dev         # Start Express on port 3000
+npm start           # Start Express without the development file watcher
+npm test            # Build the frontend, then run the Node.js suite
 ```
+
+For live frontend editing, run `npm --prefix frontend run dev` in a second terminal and open the Vite URL it prints. Set up MySQL and `.env` before starting Express.

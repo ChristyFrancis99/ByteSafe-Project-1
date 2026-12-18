@@ -84,8 +84,7 @@ app.use('/assets', express.static(path.join(__dirname, 'assets'), { maxAge: isPr
 app.use('/js', express.static(path.join(__dirname, 'js'), { maxAge: isProduction ? '1h' : 0 }));
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'assets', 'images', 'bytesafe.svg')));
 
-app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
+const frontendBuild = path.join(__dirname, 'frontend', 'dist');
 
 const sessionStore = new MySQLSessionStore();
 app.use(session({
@@ -116,11 +115,7 @@ app.use('/dashboard', (req, res, next) => {
   next();
 });
 
-app.get('/', (req, res) => {
-  if (Object.hasOwn(req.query, 'key')) return fileController.renderShare(req, res);
-  res.render('home', { message: typeof req.query.message === 'string' ? req.query.message : null });
-});
-app.get('/waiting', (req, res) => res.render('waiting'));
+app.get('/api/share', fileController.getShareData);
 
 const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -138,10 +133,20 @@ const signupRateLimit = rateLimit({
 });
 
 app.use('/', authRoutes({ authRateLimit, signupRateLimit }));
-app.use('/admin', adminRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/', fileRoutes);
 
-app.use((req, res) => res.status(404).render('404', { url: req.originalUrl }));
+app.use('/uploads', (req, res) => res.sendStatus(404));
+app.use(express.static(frontendBuild, { index: false, maxAge: isProduction ? '1h' : 0 }));
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'API endpoint not found.' });
+  if (req.method === 'GET' && req.accepts('html')) {
+    const indexPath = path.join(frontendBuild, 'index.html');
+    if (require('fs').existsSync(indexPath)) return res.sendFile(indexPath);
+    return res.status(503).type('text').send('Frontend build is missing. Run npm run build in frontend/.');
+  }
+  return res.status(404).json({ error: 'Page not found.' });
+});
 
 app.use(createErrorHandler());
 

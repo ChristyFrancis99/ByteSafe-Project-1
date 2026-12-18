@@ -58,50 +58,26 @@ function getTeamMembers(user) {
   ];
 }
 
-function renderSettingsView(res, user, { status = 200, message = null, error = null, formValues = null } = {}) {
-  return res.status(status).render('settings', {
-    activePage: 'settings',
-    teamMembers: getTeamMembers(user),
-    message,
-    error,
-    formValues: formValues || {
-      name: user.name || '',
-      username: user.username || '',
-      email: user.email || ''
-    }
-  });
-}
-
-exports.renderSettings = (req, res) => {
-  return renderSettingsView(res, req.session.user, {
-    message: typeof req.query.message === 'string' ? req.query.message : null,
-    error: typeof req.query.error === 'string' ? req.query.error : null
-  });
-};
+exports.getSettings = (req, res) => res.set('Cache-Control', 'private, no-store').json({
+  user: { id: req.session.user.id, name: req.session.user.name, username: req.session.user.username, email: req.session.user.email },
+  csrfToken: res.locals.csrfToken,
+  teamMembers: getTeamMembers(req.session.user),
+  message: typeof req.query.message === 'string' ? req.query.message : null,
+  error: typeof req.query.error === 'string' ? req.query.error : null
+});
 
 exports.updateSettings = async (req, res, next) => {
+  const apiResponse = (status, data) => res.status(status).json(data);
+  const isApi = typeof req.path === 'string' && req.path.startsWith('/api/');
   try {
     if (!hasOnlyFields(req.body, SETTINGS_FIELDS)) {
-      return renderSettingsView(res, req.session.user, {
-        status: 400,
-        error: 'The submitted form contains unexpected fields.'
-      });
+      return apiResponse(400, { error: 'The submitted form contains unexpected fields.' });
     }
 
     const user = req.session.user;
     const profileValidation = validateProfileUpdate(req.body);
-    const submittedForm = {
-      name: typeof req.body.name === 'string' ? req.body.name : user.name || '',
-      username: typeof req.body.username === 'string' ? req.body.username : user.username || '',
-      email: typeof req.body.email === 'string' ? req.body.email : user.email || ''
-    };
-
     if (profileValidation.error) {
-      return renderSettingsView(res, user, {
-        status: 400,
-        error: profileValidation.error,
-        formValues: submittedForm
-      });
+      return apiResponse(400, { error: profileValidation.error });
     }
 
     const wantsPasswordChange = Boolean(
@@ -112,22 +88,14 @@ exports.updateSettings = async (req, res, next) => {
     if (wantsPasswordChange) {
       const passwordValidation = validatePasswordChange(req.body);
       if (passwordValidation.error) {
-        return renderSettingsView(res, user, {
-          status: 400,
-          error: passwordValidation.error,
-          formValues: submittedForm
-        });
+        return apiResponse(400, { error: passwordValidation.error });
       }
 
       const [rows] = await db.execute('SELECT password FROM users WHERE id = ? LIMIT 1', [user.id]);
       const account = rows[0];
       const matches = account ? await bcrypt.compare(passwordValidation.value.currentPassword, account.password) : false;
       if (!matches) {
-        return renderSettingsView(res, user, {
-          status: 401,
-          error: 'Current password is incorrect.',
-          formValues: submittedForm
-        });
+        return apiResponse(401, { error: 'Current password is incorrect.' });
       }
       hashedNewPassword = await bcrypt.hash(passwordValidation.value.newPassword, 12);
     }
@@ -149,34 +117,32 @@ exports.updateSettings = async (req, res, next) => {
     return req.session.save((saveError) => {
       if (saveError) return next(saveError);
       const notice = wantsPasswordChange ? 'Profile and password updated.' : 'Settings saved.';
-      return res.redirect('/dashboard/settings?message=' + encodeURIComponent(notice));
+      return apiResponse(200, { message: notice, user: req.session.user });
     });
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
-      return renderSettingsView(res, req.session.user, {
-        status: 409,
-        error: 'That username or email address is already in use.'
-      });
+      return apiResponse(409, { error: 'That username or email address is already in use.' });
     }
     return next(error);
   }
 };
 
 exports.inviteTeamMember = (req, res) => {
+  const isApi = typeof req.path === 'string' && req.path.startsWith('/api/');
   if (!hasOnlyFields(req.body, SETTINGS_FIELDS)) {
-    return res.redirect('/dashboard/settings?error=' + encodeURIComponent('Invalid form submission.'));
+    return res.status(400).json({ error: 'Invalid form submission.' });
   }
 
   const user = req.session.user;
   const validation = validateTeamInvite(req.body);
   if (validation.error) {
-    return res.redirect('/dashboard/settings?error=' + encodeURIComponent(validation.error));
+    return res.status(400).json({ error: validation.error });
   }
 
   const { email, role } = validation.value;
   const currentMembers = getTeamMembers(user);
   if (currentMembers.some((member) => member.email.toLowerCase() === email)) {
-    return res.redirect('/dashboard/settings?error=' + encodeURIComponent('That person is already in your team.'));
+    return res.status(409).json({ error: 'That person is already in your team.' });
   }
 
   const rawName = email.split('@')[0].replace(/[._-]+/g, ' ').trim();
@@ -195,12 +161,13 @@ exports.inviteTeamMember = (req, res) => {
   teams[key] = list;
   writeTeams(teams);
 
-  return res.redirect('/dashboard/settings?message=' + encodeURIComponent(`Invited ${email} as ${role}.`));
+  return res.status(201).json({ message: `Invited ${email} as ${role}.`, teamMembers: getTeamMembers(user) });
 };
 
 exports.removeTeamMember = (req, res) => {
+  const isApi = typeof req.path === 'string' && req.path.startsWith('/api/');
   if (!hasOnlyFields(req.body, [...SETTINGS_FIELDS, 'member_id'])) {
-    return res.redirect('/dashboard/settings?error=' + encodeURIComponent('Invalid form submission.'));
+    return res.status(400).json({ error: 'Invalid form submission.' });
   }
 
   const memberId = typeof req.body.member_id === 'string' ? req.body.member_id : '';
@@ -211,5 +178,5 @@ exports.removeTeamMember = (req, res) => {
   teams[key] = nextList;
   writeTeams(teams);
 
-  return res.redirect('/dashboard/settings?message=' + encodeURIComponent('Team member removed.'));
+  return res.json({ message: 'Team member removed.', teamMembers: getTeamMembers(req.session.user) });
 };

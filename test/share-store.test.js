@@ -188,17 +188,17 @@ test('the last download commits before sending and the deadline still applies af
   const response = {
     status(code) { this.code = code; return this; },
     json(value) { this.body = value; },
-    render(view, locals) { this.view = view; this.locals = locals; },
-    set() {},
+    set() { return this; },
+    locals: { csrfToken: 'test-token' },
     download: t.mock.fn((file, name) => {
       assert.equal(file, filePath);
       assert.equal(name, share.originalName);
       assert.deepEqual(store.readShares().fixture, { ...share, remainingDownloads: 0 });
     })
   };
-  controller.renderShare({ query: { key: 'fixture' } }, response);
+  controller.getShareData({ query: { key: 'fixture' } }, response);
   assert.equal(response.code, 200);
-  assert.equal(response.locals.status, 'available');
+  assert.equal(response.body.status, 'available');
   controller.downloadFile(request, response);
   controller.downloadFile(request, response);
   assert.equal(response.download.mock.callCount(), 1);
