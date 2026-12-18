@@ -41,63 +41,76 @@ Recipient opens the link → Reviews file details → Downloads the file
 
 ## Local setup
 
-### 1. Create the database and app user
+Follow these steps in order. You need **Node.js 24 or later** and **MySQL 8** installed and running. In the commands below, run PowerShell from the ByteSafe project folder (the folder containing `package.json`).
 
-Connect to MySQL as an administrator and create the database and a restricted account. Replace the example password with a strong local password.
+### 1. Create the database
+
+Open PowerShell and connect to MySQL as its administrator:
+
+```powershell
+mysql -u root -p
+```
+
+Enter your MySQL administrator password when prompted. At the `mysql>` prompt, paste these lines, replacing the sample app password with one you choose and remember:
 
 ```sql
 CREATE DATABASE secure_file_transfer;
-CREATE USER 'sft_app'@'localhost' IDENTIFIED BY 'replace_with_a_strong_password';
+CREATE USER 'sft_app'@'localhost' IDENTIFIED BY 'choose_a_strong_password';
 GRANT SELECT, INSERT, UPDATE, DELETE ON secure_file_transfer.* TO 'sft_app'@'localhost';
+exit
 ```
 
-Import the tables from the project root. The schema selects the database and creates the `users` and `sessions` tables.
+Back at the normal PowerShell prompt, load ByteSafe's table definitions:
 
 ```powershell
 Get-Content database/schema.sql | mysql -u root -p
 ```
 
-On macOS or Linux:
+Enter the MySQL administrator password again. This creates the tables ByteSafe needs.
 
-```sh
-mysql -u root -p < database/schema.sql
-```
+### 2. Set up the app's private settings
 
-### 2. Configure environment variables
-
-Copy the example configuration:
+Make your local settings file from the example, then open it in Notepad:
 
 ```powershell
 Copy-Item .env.example .env
+notepad .env
 ```
 
-Set the database password and generate a private session secret:
+In `.env`, set `DB_PASSWORD` to the app password you chose above. Generate a private session secret by running this in a second PowerShell window:
 
-```sh
+```powershell
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-Put the generated value in `SESSION_SECRET` in `.env`. The local database settings should use `sft_app` and `secure_file_transfer`. Keep `.env` private and out of version control.
+Copy the long value it prints into `SESSION_SECRET`, replacing the example value. Save and close Notepad. Leave the other database settings as shown (`sft_app`, `secure_file_transfer`, and `localhost`). Keep `.env` private; it contains passwords and is not committed to Git.
 
-Google OAuth is optional. To enable it, create an OAuth 2.0 Web application client, register the callback URL `http://localhost:3000/auth/google/callback`, then set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without those values, Google sign-in is unavailable and the app displays a setup message.
+Google sign-in is optional. You can leave `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` blank; email and password sign-in will still be available. To set up Google sign-in later, create Google OAuth credentials and use `http://localhost:3000/auth/google/callback` as the authorized callback URL.
 
-### 3. Install dependencies and start the app
+### 3. Install and run ByteSafe
 
-```sh
+In PowerShell, from the project folder, install the app packages:
+
+```powershell
 npm install
+```
+
+Start the app:
+
+```powershell
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Use `npm start` to run without the development file watcher.
+Leave this window open while using ByteSafe, then visit [http://localhost:3000](http://localhost:3000) in your browser. To stop the app, press `Ctrl+C` in that PowerShell window. For a normal start without the development file watcher, use `npm start` instead.
 
-If another project already uses port 3000, run ByteSafe on a free port in a separate PowerShell terminal. This example leaves `.env` unchanged.
+If port 3000 is already in use, start ByteSafe on port 3001 with these commands in the same PowerShell window:
 
 ```powershell
 $env:PORT = '3001'
 npm run dev
 ```
 
-Open [http://localhost:3001](http://localhost:3001) after ByteSafe reports that it is listening. If you use Google sign-in, its registered callback URL must match the port in use.
+Then visit [http://localhost:3001](http://localhost:3001). Google sign-in, if enabled, also needs its callback URL changed to use port 3001.
 
 ## Implementation walkthrough
 
