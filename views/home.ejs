@@ -13,24 +13,20 @@
     <div class="site-nav-wrap">
       <a class="wordmark" href="/" aria-label="ByteSafe home">ByteSafe</a>
       <nav class="desktop-nav" aria-label="Main navigation">
-        <a class="nav-current" href="#home" data-nav-section="home" aria-current="location">Home</a>
+        <a class="nav-current" href="#home" data-nav-section="home" aria-current="location"><svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+        <a href="#file-transfer" data-nav-section="file-transfer">File Transfer</a>
         <a href="#about" data-nav-section="about">About</a>
         <a href="#how-it-works" data-nav-section="how-it-works">How It Works</a>
       </nav>
       <nav class="desktop-actions" aria-label="Account navigation">
-        <% if (currentUser) { %>
-          <a href="/dashboard">Dashboard</a>
-          <form action="/logout" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="nav-text-button" type="submit">Log out</button></form>
-        <% } else { %>
-          <a href="/login">Login</a>
-          <a class="button button-orange button-small" href="/signup">Sign Up</a>
-        <% } %>
+        <a class="button button-outline button-small" href="/login">Login</a>
+        <a class="button button-orange button-small" href="/signup">Register User</a>
       </nav>
       <details class="mobile-nav">
         <summary aria-label="Open navigation">Menu</summary>
         <nav aria-label="Mobile navigation">
-          <a href="#home" data-nav-section="home" aria-current="location">Home</a><a href="#about" data-nav-section="about">About</a><a href="#how-it-works" data-nav-section="how-it-works">How It Works</a>
-          <% if (currentUser) { %><a href="/dashboard">Dashboard</a><form action="/logout" method="POST"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button type="submit">Log out</button></form><% } else { %><a href="/login">Login</a><a href="/signup">Sign Up</a><% } %>
+          <a href="#home" data-nav-section="home" aria-current="location"><svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg>Home</a><a href="#file-transfer" data-nav-section="file-transfer">File Transfer</a><a href="#about" data-nav-section="about">About</a><a href="#how-it-works" data-nav-section="how-it-works">How It Works</a>
+          <a href="/login">Login</a><a href="/signup">Register User</a>
         </nav>
       </details>
     </div>
@@ -44,9 +40,59 @@
         <h1 id="hero-title">Share Files.<br><span>Not Your Privacy.</span></h1>
         <p class="hero-copy">Create a share link with a download limit and keep track of files you share.</p>
         <div class="hero-actions">
-          <a class="button button-orange" href="<%= currentUser ? '/dashboard' : '/signup' %>"><%= currentUser ? 'Open dashboard' : 'Get Started' %></a>
+          <a class="button button-orange" href="<%= currentUser ? '/login' : '/signup' %>"><%= currentUser ? 'Login' : 'Get Started' %></a>
           <a class="button button-outline" href="#about">Learn More</a>
         </div>
+      </div>
+    </section>
+
+    <section class="home-transfer-section" id="file-transfer" aria-labelledby="transfer-title">
+      <div class="section-width">
+        <div class="home-transfer-heading">
+          <div>
+            <p class="eyebrow">SEND OR RECEIVE A FILE</p>
+            <h2 id="transfer-title">File transfer</h2>
+            <p>Upload one file up to 5 MB after signing in, or download a file with its share key.</p>
+          </div>
+          <div class="home-transfer-tabs" role="tablist" aria-label="Choose upload or download">
+            <button class="is-active" type="button" role="tab" id="home-upload-tab" aria-controls="home-upload-panel" aria-selected="true">Upload</button>
+            <button type="button" role="tab" id="home-download-tab" aria-controls="home-download-panel" aria-selected="false">Download</button>
+          </div>
+        </div>
+
+        <form class="home-transfer-panel" id="home-upload-panel" action="/home/upload" method="post" enctype="multipart/form-data" role="tabpanel" aria-labelledby="home-upload-tab">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label class="home-transfer-file" for="home-transfer-file">
+            <span class="home-transfer-upload-icon" aria-hidden="true">↑</span>
+            <strong id="home-transfer-file-name">Choose a file or drag it here</strong>
+            <span id="home-transfer-file-info">One file · Any format · Maximum 5 MB</span>
+            <span class="home-transfer-browse">Browse files</span>
+            <input id="home-transfer-file" type="file" name="file" required>
+          </label>
+          <label class="home-transfer-name" for="home-transfer-name">File name
+            <input id="home-transfer-name" type="text" name="name" maxlength="100" placeholder="Name this share" required>
+          </label>
+          <div class="home-transfer-options">
+            <label for="home-transfer-limit">Download limit
+              <select id="home-transfer-limit" name="limit">
+                <% for (let limit = 1; limit <= 10; limit += 1) { %><option value="<%= limit %>"><%= limit %> <%= limit === 1 ? 'download' : 'downloads' %></option><% } %>
+              </select>
+            </label>
+            <label for="home-transfer-expiry">Link expires after
+              <select id="home-transfer-expiry" name="expiryDuration"><option value="1h">1 hour</option><option value="24h" selected>24 hours</option><option value="7d">7 days</option></select>
+            </label>
+            <button class="button button-orange" type="submit">Create share link</button>
+          </div>
+          <p class="home-transfer-error" id="home-transfer-error" role="alert" hidden></p>
+        </form>
+
+        <form class="home-transfer-panel" id="home-download-panel" action="/download" method="post" role="tabpanel" aria-labelledby="home-download-tab" hidden>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label class="home-transfer-name" for="home-share-key">Transfer ID or share key
+            <input id="home-share-key" type="text" name="secure_key" maxlength="128" placeholder="Paste the transfer ID or share key" required>
+          </label>
+          <button class="button button-orange" type="submit">Download file</button>
+        </form>
       </div>
     </section>
 
@@ -226,7 +272,7 @@
           <p class="steps-lead">Four steps using the transfer features available in ByteSafe today.</p>
           <p class="implementation-note">Encryption, device-side decryption and peer-to-peer transfer are not implemented yet.</p>
           <div class="steps-intro-actions">
-            <a class="button button-orange button-small" href="<%= currentUser ? '/dashboard' : '/signup' %>"><%= currentUser ? 'Open dashboard' : 'Get Started' %></a>
+            <a class="button button-orange button-small" href="<%= currentUser ? '/login' : '/signup' %>"><%= currentUser ? 'Login' : 'Get Started' %></a>
           </div>
         </div>
 
@@ -264,10 +310,11 @@
     </section>
 
     <section class="final-cta section-width" aria-labelledby="cta-title">
-      <p class="eyebrow">READY WHEN YOU ARE</p>
-      <h2 id="cta-title">Ready to share a file?</h2>
-      <p>Start with a download-limited link and review how files are stored before sharing.</p>
-      <a class="button button-orange" href="<%= currentUser ? '/dashboard' : '/signup' %>"><%= currentUser ? 'Open dashboard' : 'Get Started' %></a>
+      <div class="final-cta-copy">
+        <h2 id="cta-title">Ready to share a file?</h2>
+        <p>Share your files with confidence. Get started with a secure, download-limited link and stay in control of how your files are accessed.</p>
+        <a class="button button-orange" href="<%= currentUser ? '/login' : '/signup' %>">Start Sharing</a>
+      </div>
     </section>
   </main>
 
@@ -276,7 +323,7 @@
       <div class="footer-columns">
         <nav aria-label="Explore ByteSafe"><h2>Explore</h2><a href="#home">Home</a><a href="#about">About</a><a href="#how-it-works">How it works</a></nav>
         <div class="footer-about"><h2>File sharing, made clear.</h2><p>Create a share link with a download limit and keep track of the files you share.</p></div>
-        <div class="footer-cta"><p>Ready to connect</p><a class="footer-cta-link" href="<%= currentUser ? '/dashboard' : '/signup' %>">Get Started<span aria-hidden="true">↗</span></a></div>
+        <div class="footer-cta"><p>Ready to connect</p><a class="footer-cta-link" href="<%= currentUser ? '/login' : '/signup' %>"><%= currentUser ? 'Login' : 'Get Started' %><span aria-hidden="true">↗</span></a></div>
       </div>
       <div class="footer-wordmark" aria-label="ByteSafe">BYTESAFE</div>
       <div class="footer-bottom"><span><%= new Date().getFullYear() %> ByteSafe</span><a href="#home">Back to Top <svg class="button-arrow-icon button-arrow-icon--up" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m0 0L6 11m6-6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
@@ -284,7 +331,84 @@
   </footer>
   <script nonce="<%= cspNonce %>">
     (() => {
-      const sectionIds = ['home', 'about', 'how-it-works'];
+      const transferTabs = document.querySelectorAll('.home-transfer-tabs [role="tab"]');
+      transferTabs.forEach((tab) => tab.addEventListener('click', () => {
+        transferTabs.forEach((item) => {
+          const active = item === tab;
+          item.classList.toggle('is-active', active);
+          item.setAttribute('aria-selected', String(active));
+        });
+        document.getElementById('home-upload-panel').hidden = tab.id !== 'home-upload-tab';
+        document.getElementById('home-download-panel').hidden = tab.id !== 'home-download-tab';
+      }));
+
+      const transferFile = document.getElementById('home-transfer-file');
+      const transferName = document.getElementById('home-transfer-name');
+      const transferFileName = document.getElementById('home-transfer-file-name');
+      const transferFileInfo = document.getElementById('home-transfer-file-info');
+      const transferError = document.getElementById('home-transfer-error');
+      const transferForm = document.getElementById('home-upload-panel');
+      const maxTransferBytes = 5 * 1024 * 1024;
+      transferFile?.addEventListener('change', () => {
+        const file = transferFile.files[0];
+        transferError.hidden = true;
+        if (!file) return;
+        transferFileName.textContent = file.name;
+        transferFileInfo.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB · Maximum 5 MB`;
+        if (!transferName.value) transferName.value = file.name.replace(/\.[^.]+$/, '').slice(0, 100);
+      });
+      const transferDropZone = document.querySelector('.home-transfer-file');
+      ['dragenter', 'dragover'].forEach((type) => transferDropZone?.addEventListener(type, (event) => {
+        event.preventDefault();
+        transferDropZone.classList.add('is-dragging');
+      }));
+      ['dragleave', 'drop'].forEach((type) => transferDropZone?.addEventListener(type, (event) => {
+        event.preventDefault();
+        transferDropZone.classList.remove('is-dragging');
+      }));
+      transferDropZone?.addEventListener('drop', (event) => {
+        const file = event.dataTransfer.files[0];
+        if (!file) return;
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        transferFile.files = transfer.files;
+        transferFile.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      transferForm?.addEventListener('submit', (event) => {
+        const file = transferFile.files[0];
+        if (file && file.size > maxTransferBytes) {
+          event.preventDefault();
+          transferError.textContent = 'Choose a file up to 5 MB.';
+          transferError.hidden = false;
+          return;
+        }
+        event.preventDefault();
+        const submitButton = transferForm.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        submitButton.textContent = 'Uploading…';
+        const request = new XMLHttpRequest();
+        request.open('POST', transferForm.action);
+        request.setRequestHeader('X-CSRF-Token', transferForm.elements._csrf.value);
+        request.addEventListener('load', () => {
+          if (request.status >= 400) {
+            submitButton.disabled = false;
+            submitButton.textContent = 'Create share link';
+            transferError.textContent = 'The upload could not be completed. Please try again.';
+            transferError.hidden = false;
+            return;
+          }
+          window.location.assign(request.responseURL || '/dashboard');
+        });
+        request.addEventListener('error', () => {
+          submitButton.disabled = false;
+          submitButton.textContent = 'Create share link';
+          transferError.textContent = 'Upload failed because of a network error. Please try again.';
+          transferError.hidden = false;
+        });
+        request.send(new FormData(transferForm));
+      });
+
+      const sectionIds = ['home', 'file-transfer', 'about', 'how-it-works'];
       const links = document.querySelectorAll('[data-nav-section]');
       const sections = sectionIds.map((id) => document.getElementById(id)).filter(Boolean);
       const desktopNav = document.querySelector('.desktop-nav');

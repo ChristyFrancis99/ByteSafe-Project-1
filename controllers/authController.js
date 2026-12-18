@@ -166,6 +166,18 @@ exports.login = async (req, res, next) => {
     if (!valid) {
       return res.status(401).render('login', { error: 'Invalid username or password.' });
     }
+    if (user.account_status === 'banned') {
+      return res.status(403).render('login', { error: 'This account is banned. Contact an administrator for help.' });
+    }
+    if (user.account_status === 'deactivated') {
+      const expiry = user.deactivated_until ? new Date(user.deactivated_until) : null;
+      if (expiry && expiry <= new Date()) {
+        await db.execute("UPDATE users SET account_status='approved', deactivated_until=NULL WHERE id=? AND account_status='deactivated'", [user.id]);
+        user.account_status = 'approved';
+      } else {
+        return res.status(403).render('login', { error: 'This account is temporarily restricted. Contact an administrator if you need help.' });
+      }
+    }
     if (user.account_status !== 'approved' && user.role !== 'admin') return res.redirect('/waiting');
 
     // Regenerate session on authentication to prevent session fixation.

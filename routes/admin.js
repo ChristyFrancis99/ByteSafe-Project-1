@@ -25,7 +25,7 @@ router.get(['/', '/:section'], async (req, res, next) => {
       SUM(account_status='pending') pending,
       SUM(account_status='approved')-SUM(role='admin') active,
       SUM(account_status='deactivated') deactivated FROM users`);
-    const [users] = await db.execute('SELECT id,name,username,email,role,account_status,deactivated_until,upload_limit_bytes,download_limit_bytes,created_at FROM users ORDER BY created_at DESC LIMIT 500');
+    const [users] = await db.execute('SELECT id,name,username,email,role,account_status,deactivated_until,created_at FROM users ORDER BY created_at DESC LIMIT 500');
     const [settings] = await db.execute('SELECT setting_key,setting_value FROM admin_settings');
     const [activity] = await db.execute('SELECT id,name,account_status,created_at FROM users ORDER BY created_at DESC LIMIT 10');
     const shares = require('../utils/shareStore').createShareStore(require('path').join(__dirname, '../uploads/shares.json')).readShares();
@@ -39,16 +39,24 @@ router.post('/user/:id/:action', async (req, res, next) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id === Number(req.session.user.id)) return res.sendStatus(400);
     const { action } = req.params;
-    if (action === 'approve' || action === 'reject') await db.execute('UPDATE users SET account_status=? WHERE id=? AND role <> \'admin\'', [action === 'approve' ? 'approved' : 'rejected', id]);
-    else if (action === 'limits') {
-      const upload = Number(req.body.upload_limit_bytes);
-      const download = Number(req.body.download_limit_bytes);
-      if (![upload, download].every(value => Number.isSafeInteger(value) && value >= 0 && value <= 5368709120)) return res.sendStatus(400);
-      await db.execute('UPDATE users SET upload_limit_bytes=?, download_limit_bytes=? WHERE id=? AND role <> \'admin\'', [upload, download, id]);
-    }
-    else if (action === 'deactivate') {
-      const days = [1,7,15].includes(Number(req.body.days)) ? Number(req.body.days) : 1;
-      await db.execute('UPDATE users SET account_status=\'deactivated\', deactivated_until=DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? DAY) WHERE id=? AND role <> \'admin\'', [days,id]);
+    if (action === 'approve' || action === 'activate') {
+      await db.execute("UPDATE users SET account_status='approved', deactivated_until=NULL WHERE id=? AND role <> 'admin'", [id]);
+    } else if (action === 'reject') {
+      await db.execute("UPDATE users SET account_status='rejected', deactivated_until=NULL WHERE id=? AND role <> 'admin'", [id]);
+    } else if (action === 'restrict') {
+      const restriction = req.body.restriction;
+      if (restriction === '1' || restriction === '7') {
+        const deactivateUntil = new Date();
+        deactivateUntil.setUTCDate(deactivateUntil.getUTCDate() + Number(restriction));
+        const deactivatedUntilValue = deactivateUntil.toISOString().slice(0, 19).replace('T', ' ');
+        await db.execute("UPDATE users SET account_status='deactivated', deactivated_until=? WHERE id=? AND role <> 'admin'", [deactivatedUntilValue, id]);
+      } else if (restriction === 'until_approved') {
+        await db.execute("UPDATE users SET account_status='deactivated', deactivated_until=NULL WHERE id=? AND role <> 'admin'", [id]);
+      } else if (restriction === 'ban') {
+        await db.execute("UPDATE users SET account_status='banned', deactivated_until=NULL WHERE id=? AND role <> 'admin'", [id]);
+      } else {
+        return res.sendStatus(400);
+      }
       await db.execute("DELETE FROM sessions WHERE session_data LIKE ?", [`%\"id\":${id}%`]);
     } else if (action === 'delete') {
       const registry = require('../utils/shareStore').createShareStore(path.join(__dirname, '../uploads/shares.json'));
@@ -72,11 +80,8 @@ router.post('/user/:id/:action', async (req, res, next) => {
 });
 router.post('/settings', async (req,res,next) => {
   try {
-    const fields = { max_file_size_bytes: '1073741824', guest_max_file_size_bytes: '5242880', guest_uploads_enabled: req.body.guest_uploads_enabled === '1' ? '1' : '0' };
-    for (const [key, fallback] of Object.entries(fields)) {
-      const value = key === 'guest_uploads_enabled' ? fallback : String(Math.max(1, Math.min(Number(req.body[key]) || Number(fallback), 1073741824 * 5)));
-      await db.execute('INSERT INTO admin_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)', [key,value]);
-    }
+    const guestUploadsEnabled = req.body.guest_uploads_enabled === '1' ? '1' : '0';
+    await db.execute('INSERT INTO admin_settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)', ['guest_uploads_enabled', guestUploadsEnabled]);
     res.redirect('/admin/settings');
   } catch(error) { next(error); }
 });

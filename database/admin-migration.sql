@@ -3,7 +3,7 @@ USE secure_file_transfer;
 -- Run once against databases created before the admin panel was added.
 ALTER TABLE users
   ADD COLUMN role ENUM('user','admin') NOT NULL DEFAULT 'user',
-  ADD COLUMN account_status ENUM('pending','approved','rejected','deactivated') NOT NULL DEFAULT 'approved',
+  ADD COLUMN account_status ENUM('pending','approved','rejected','deactivated','banned') NOT NULL DEFAULT 'approved',
   ADD COLUMN deactivated_until DATETIME NULL,
   ADD COLUMN upload_limit_bytes BIGINT UNSIGNED NOT NULL DEFAULT 5368709120,
   ADD COLUMN download_limit_bytes BIGINT UNSIGNED NOT NULL DEFAULT 5368709120;

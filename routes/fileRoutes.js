@@ -15,6 +15,10 @@ const upload = multer({
   dest: uploadDirectory,
   limits: { fileSize: 50 * 1024 * 1024 }
 });
+const homeUpload = multer({
+  dest: uploadDirectory,
+  limits: { fileSize: 5 * 1024 * 1024 }
+});
 
 const requireLogin = async (req, res, next) => {
   if (!req.session.user) return res.redirect('/login?next=dashboard');
@@ -41,6 +45,15 @@ router.get('/upload', (req, res) => res.redirect('/dashboard#upload-workspace'))
 router.get('/download', (req, res) => res.redirect('/dashboard#download-workspace'));
 
 router.post('/upload', requireLogin, upload.single('file'), fileController.uploadFile);
+router.post('/home/upload', requireLogin, (req, res, next) => {
+  homeUpload.single('file')(req, res, (error) => {
+    if (!error) return next();
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.redirect('/?message=' + encodeURIComponent('Choose a file up to 5 MB.'));
+    }
+    return next(error);
+  });
+}, fileController.uploadFile);
 router.post('/download', async (req, res, next) => {
   if (req.session.user) {
     try {

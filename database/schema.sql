@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   password VARCHAR(255) NOT NULL,
   personal_key CHAR(64) NOT NULL,
   role ENUM('user','admin') NOT NULL DEFAULT 'user',
-  account_status ENUM('pending','approved','rejected','deactivated') NOT NULL DEFAULT 'pending',
+  account_status ENUM('pending','approved','rejected','deactivated','banned') NOT NULL DEFAULT 'pending',
   deactivated_until DATETIME NULL,
   upload_limit_bytes BIGINT UNSIGNED NOT NULL DEFAULT 5368709120,
   download_limit_bytes BIGINT UNSIGNED NOT NULL DEFAULT 5368709120,
