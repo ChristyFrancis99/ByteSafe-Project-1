@@ -28,7 +28,7 @@ test('Express serves the built React app on every page route and preserves backe
   const stylesheetUrl = html.match(/href="([^"]+\.css)"/)?.[1];
   assert.ok(scriptUrl);
   assert.ok(stylesheetUrl);
-  for (const route of ['/', '/login', '/signup', '/waiting', '/dashboard', '/dashboard/settings', '/admin', '/admin/users', '/admin/settings', '/?key=fixture']) {
+  for (const route of ['/', '/login', '/signup', '/waiting', '/dashboard', '/dashboard/settings', '/admin', '/admin/users', '/admin/requests', '/admin/activity', '/admin/settings', '/error', '/?key=fixture']) {
     const response = await fetch(base + route, { redirect: 'manual' });
     assert.equal(response.status, 200, route);
     assert.match(await response.text(), /id="root"/, route);
@@ -38,7 +38,7 @@ test('Express serves the built React app on every page route and preserves backe
     assert.equal(response.status, 200, url);
     await response.body.cancel();
   }
-  const missingApi = await fetch(base + '/api/not-a-route', { headers: { accept: 'application/json' } });
+  const missingApi = await fetch(base + '/api/not-a-route', { headers: { accept: 'text/html' } });
   assert.equal(missingApi.status, 404);
   assert.match(missingApi.headers.get('content-type'), /application\/json/);
 });

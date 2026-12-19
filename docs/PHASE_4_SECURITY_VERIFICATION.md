@@ -1,5 +1,7 @@
 # Phase 4 — Lifecycle security verification
 
+> Historical verification snapshot from before the React migration. References to EJS templates and the 50 MiB upload cap are obsolete; use `README.md` and the current application code for active behavior.
+
 **Phase 4A update** — F1 and F2 are resolved in isolated regression tests. See the [remediation report](PHASE_4A_SECURITY_REMEDIATION.md) for the corrections, verification results and separate observations. The original Phase 4 results below describe the application before remediation.
 
 **Original decision** — Ready for controlled, single-process local testing with disposable data. Keep the development instance private. Two error-response findings were open for approval. This audit gives no assurance about a public deployment, multiple writers or real MySQL persistence.

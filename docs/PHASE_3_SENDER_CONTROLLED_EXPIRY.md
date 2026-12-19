@@ -1,5 +1,7 @@
 # Phase 3 — Sender-controlled link expiry
 
+> Historical implementation snapshot, superseded by the React migration and current route code. The EJS paths and 50 MiB cap described below are not current. For active limits and operation, use `README.md`, `routes/fileRoutes.js`, and the current tests.
+
 Every new share has a finite lifetime chosen by the sender. The server sets the deadline. Recipients can download only while both time and download allowance remain.
 
 ## Dashboard and request

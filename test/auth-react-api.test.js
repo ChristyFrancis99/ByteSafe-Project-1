@@ -41,6 +41,20 @@ test('React auth API bootstraps CSRF and preserves session based login and signu
       const account = accounts.get(value) || [...accounts.values()].find((entry) => entry.email === params[1]);
       return [account ? [account] : []];
     }
+    if (sql.includes('SELECT password FROM users WHERE id = ? LIMIT 1')) {
+      const account = [...accounts.values()].find((entry) => String(entry.id) === String(params[0]));
+      return [account ? [{ password: account.password }] : []];
+    }
+    if (sql.includes('UPDATE users SET name = ?, username = ?, email = ?, password = ? WHERE id = ?')) {
+      const account = [...accounts.values()].find((entry) => String(entry.id) === String(params[4]));
+      if (account) Object.assign(account, { name: params[0], username: params[1], email: params[2], password: params[3] });
+      return [{}];
+    }
+    if (sql.includes('UPDATE users SET name = ?, username = ?, email = ? WHERE id = ?')) {
+      const account = [...accounts.values()].find((entry) => String(entry.id) === String(params[3]));
+      if (account) Object.assign(account, { name: params[0], username: params[1], email: params[2] });
+      return [{}];
+    }
     if (sql.includes('SELECT id FROM users WHERE username = ? LIMIT 1')) {
       return [accounts.has(params[0]) ? [{ id: accounts.get(params[0]).id }] : []];
     }
@@ -148,6 +162,26 @@ test('React auth API bootstraps CSRF and preserves session based login and signu
   const savedSettings = await post('/api/settings', newCookie, settingsCsrf, { name: 'Updated User', username: 'approved_user', email: 'approved@example.com', _csrf: settingsCsrf });
   assert.equal(savedSettings.status, 200);
   assert.equal((await savedSettings.json()).user.name, 'Updated User');
+  const newPassword = 'replacement account password';
+  const badCurrentPassword = await post('/api/settings', newCookie, settingsCsrf, {
+    name: 'Updated User', username: 'approved_user', email: 'approved@example.com',
+    current_password: 'incorrect old password', new_password: newPassword,
+    confirm_password: newPassword, _csrf: settingsCsrf
+  });
+  assert.equal(badCurrentPassword.status, 401);
+  assert.ok(await bcrypt.compare(password, accounts.get('approved_user').password));
+  const passwordChanged = await post('/api/settings', newCookie, settingsCsrf, {
+    name: 'Updated User', username: 'approved_user', email: 'approved@example.com',
+    current_password: password, new_password: newPassword,
+    confirm_password: newPassword, _csrf: settingsCsrf
+  });
+  assert.equal(passwordChanged.status, 200);
+  assert.match((await passwordChanged.json()).message, /password updated/i);
+  assert.ok(await bcrypt.compare(newPassword, accounts.get('approved_user').password));
+  assert.notEqual(accounts.get('approved_user').password, newPassword);
+  const passwordLoginCsrf = await getCsrf();
+  assert.equal((await post('/api/auth/login', passwordLoginCsrf.cookie, passwordLoginCsrf.data.csrfToken, { identifier: 'approved_user', password })).status, 401);
+  assert.equal((await post('/api/auth/login', passwordLoginCsrf.cookie, passwordLoginCsrf.data.csrfToken, { identifier: 'approved_user', password: newPassword })).status, 200);
   const noCsrfUpload = await fetch(`${base}/api/dashboard/upload`, {
     method: 'POST', headers: { cookie: newCookie, accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ name: 'test', description: '', limit: '1', expiryDuration: '24h' }), redirect: 'manual'

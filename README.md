@@ -11,6 +11,7 @@ ByteSafe is a React and Vite single-page frontend served by Node.js and Express 
 - Account signup and login with email or username
 - Homepage upload cap of 5 MB; the current endpoint still requires an approved signed-in account
 - Registered dashboard upload cap of 1 GiB per file
+- Homepage UI offers download limits up to 3; registered shares offer 1–10
 - Share names, descriptions, and download limits from 1 to 10
 - Link expiry after 1 hour, 24 hours (default) or 7 days
 - Share links that recipients can open without an account
@@ -24,6 +25,8 @@ ByteSafe is a React and Vite single-page frontend served by Node.js and Express 
 For an existing database, apply `database/admin-migration.sql` once. The migration preserves current accounts as approved regular users. If the admin migration was already applied before the ban option was added, also apply `database/user-ban-migration.sql` once. Review the `users` table, then use the commented SQL at the bottom of the admin migration to promote a specific account to admin. Never assign roles from browser supplied email or profile data. New databases created from `database/schema.sql` include the admin fields and settings table; promote the first administrator manually after creating the account.
 
 The admin interface uses MySQL for role, approval and account status checks on every protected request. Usage totals and download events are not stored in the current share registry, so unavailable metrics are labeled as such. The only admin setting currently persisted is the guest-upload flag; it is not enforced by the homepage upload endpoint, which continues to require an approved session. The disabled 5 GB quota fields in the legacy admin design were not implemented; current limits are 1 GiB per registered upload, 5 MB for the homepage endpoint, and 1–10 downloads per share. Permanent account deletion removes that user's share records and associated stored files.
+
+The database schema has `upload_limit_bytes` and `download_limit_bytes` columns, but the current application does not enforce aggregate per-account byte quotas. The configured per-file upload caps and per-share download limits are enforced. Do not treat the schema defaults as active quota policy.
 
 ## How a share works
 
@@ -86,10 +89,12 @@ Copy the long value it prints into `SESSION_SECRET`, replacing the example value
 
 ### 3. Install and run ByteSafe
 
-In PowerShell, from the project folder, install the app packages:
+In PowerShell, from the project folder, install both package sets and build the React app that Express serves:
 
 ```powershell
-npm install
+npm ci
+npm --prefix frontend ci
+npm run build
 ```
 
 Start the app:
@@ -108,6 +113,26 @@ npm run dev
 ```
 
 Then visit [http://localhost:3001](http://localhost:3001).
+
+### Production configuration
+
+Build the React client before starting Express. Run Express with `NODE_ENV=production`, a strong `SESSION_SECRET`, and a MySQL account restricted to the application database. Production startup refuses a database connection unless MySQL TLS is enabled with `DB_SSL=true` or `DB_SSL_CA` points to a PEM CA bundle. Both certificate-chain and server-name checks are enabled. Use an HTTPS reverse proxy for browser traffic; Express sets secure session cookies and HSTS in production. If TLS terminates at a proxy, set `TRUST_PROXY` to its exact IP address or CIDR so Express can safely recognize HTTPS requests.
+
+PowerShell example (supply secrets through your deployment secret manager or protected environment):
+
+```powershell
+$env:NODE_ENV = 'production'
+$env:DB_SSL = 'true'
+$env:TRUST_PROXY = '10.0.0.10'
+npm ci --omit=dev
+npm --prefix frontend ci
+npm run build
+npm start
+```
+
+For a private database CA, set `DB_SSL_CA` to the PEM bundle path instead of relying on Node's default trust roots. The production database host certificate must match `DB_HOST`.
+
+The 1 GiB registered upload limit also requires matching reverse-proxy/load-balancer body-size limits, request and upstream timeouts, and enough temporary and permanent disk capacity for concurrent uploads. Those infrastructure settings are not part of this repository and must be configured and tested in the deployment environment.
 
 ## Implementation walkthrough
 
@@ -161,7 +186,7 @@ The settings page submits profile, team, and password changes through `/api/sett
 └── package.json              # Dependencies and scripts
 ```
 
-`uploads/` is runtime data. Do not commit uploaded user files or `.env`. The `utils/fileEncryption.js` helper provides AES-256-GCM buffer encryption functions, but it is **not connected to the current upload/download flow**.
+`uploads/` is runtime data. Do not commit uploaded user files, `uploads/shares.json`, or `.env`. The registry contains bearer share keys and private file metadata. Removing a registry from a later Git revision does not remove earlier copies from repository history; if it was pushed, treat affected links as exposed and coordinate link revocation plus history cleanup before sharing that repository. The `utils/fileEncryption.js` helper provides AES-256-GCM buffer encryption functions, but it is **not connected to the current upload/download flow**.
 
 ## Routes
 
@@ -195,16 +220,19 @@ Current limitations:
 
 - Uploaded files are stored on the app host in their original form; file contents are not encrypted.
 - Share metadata is stored in `uploads/shares.json`, not in MySQL.
+- The homepage UI offers 1–3 downloads, but the shared upload controller currently accepts up to 10 for that endpoint as well. This server-side policy discrepancy remains under review.
+- The JSON registry uses atomic replacement and serializes updates only within one Node.js process. It has no cross-process lock; run one application writer at a time. Multiple workers or replicas can lose concurrent updates or overspend a download quota.
+- Expired files are denied at access time but are not automatically removed. The app has no built-in backup/recovery job. Back up the registry and upload directory together from a consistent snapshot, and protect backups with encrypted storage and access controls.
 - [New shares expire automatically](docs/PHASE_3_SENDER_CONTROLLED_EXPIRY.md). Expiry blocks access and leaves the files on disk. Legacy shares without expiry metadata retain their existing lifetime.
 - Password-protected shares, QR codes, peer-to-peer transfers, and client-side encryption are not implemented in the active upload/download flow.
 
-For production, use HTTPS and secure MySQL connections. If the app is behind a reverse proxy, configure `TRUST_PROXY` with explicit trusted IP addresses or CIDRs; do not use a wildcard.
+The app does not encrypt file contents itself. Protect the upload volume and backups with host or storage encryption and access controls. Browser traffic must use HTTPS at the reverse proxy. MySQL connections must use verified TLS in production as described above.
 
 ## Development commands
 
 ```sh
-npm install
-npm --prefix frontend install
+npm ci
+npm --prefix frontend ci
 npm run build       # Build the React frontend for Express
 npm run dev         # Start Express on port 3000
 npm start           # Start Express without the development file watcher

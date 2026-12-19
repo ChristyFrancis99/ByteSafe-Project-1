@@ -31,7 +31,7 @@ function readTeams() {
     return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
   } catch (error) {
     if (error.code === 'ENOENT') return {};
-    console.error('Could not read team registry:', error.message);
+    console.error('Could not read team registry:', error.code || error.name || 'UnexpectedError');
     return {};
   }
 }

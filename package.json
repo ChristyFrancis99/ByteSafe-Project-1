@@ -32,7 +32,9 @@
     "express-session": "^1.18.2",
     "helmet": "^9.0.0",
     "multer": "^2.0.2",
-    "mysql2": "^3.14.2",
+    "mysql2": "^3.14.2"
+  },
+  "devDependencies": {
     "nodemon": "^3.1.10"
   }
 }
