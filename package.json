@@ -2,16 +2,16 @@
   "name": "secure-cloud-file-transfer",
   "version": "1.0.0",
   "description": "this is the latest secure file transfer project",
-  "main": "app.js",
+  "main": "backend/server.js",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "start": "node app.js",
-    "dev": "nodemon app.js",
+    "start": "node backend/server.js",
+    "dev": "nodemon backend/server.js",
     "build": "npm run build:frontend",
     "build:frontend": "npm --prefix frontend run build",
-    "test": "npm run build && node --test"
+    "test": "npm run build && node --test backend/tests/*.test.js"
   },
   "repository": {
     "type": "git",

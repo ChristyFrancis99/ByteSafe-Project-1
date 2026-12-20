@@ -9,10 +9,10 @@ ByteSafe is a React and Vite single-page frontend served by Node.js and Express 
 - Server checked administrator console at `/admin` with registration review and user status controls
 
 - Account signup and login with email or username
-- Homepage upload cap of 5 MB; the current endpoint still requires an approved signed-in account
+- Homepage upload cap of 5 MiB and server-enforced 1–3 downloads; the endpoint still requires an approved signed-in account
 - Registered dashboard upload cap of 1 GiB per file
-- Homepage UI offers download limits up to 3; registered shares offer 1–10
-- Share names, descriptions, and download limits from 1 to 10
+- Homepage shares allow 1–3 downloads; registered shares allow 1–10
+- Share names and descriptions, with server-validated download limits
 - Link expiry after 1 hour, 24 hours (default) or 7 days
 - Share links that recipients can open without an account
 - Dashboard download by transfer ID or share key, with progress feedback
@@ -22,11 +22,11 @@ ByteSafe is a React and Vite single-page frontend served by Node.js and Express 
 
 ### Admin panel setup
 
-For an existing database, apply `database/admin-migration.sql` once. The migration preserves current accounts as approved regular users. If the admin migration was already applied before the ban option was added, also apply `database/user-ban-migration.sql` once. Review the `users` table, then use the commented SQL at the bottom of the admin migration to promote a specific account to admin. Never assign roles from browser supplied email or profile data. New databases created from `database/schema.sql` include the admin fields and settings table; promote the first administrator manually after creating the account.
+For an existing database, apply `database/migrations/admin-migration.sql` once. The migration preserves current accounts as approved regular users. If the admin migration was already applied before the ban option was added, also apply `database/migrations/user-ban-migration.sql` once. Review the `users` table, then use the commented SQL at the bottom of the admin migration to promote a specific account to admin. Never assign roles from browser supplied email or profile data. New databases created from `database/schema.sql` include the admin fields and settings table; promote the first administrator manually after creating the account.
 
-The admin interface uses MySQL for role, approval and account status checks on every protected request. Usage totals and download events are not stored in the current share registry, so unavailable metrics are labeled as such. The only admin setting currently persisted is the guest-upload flag; it is not enforced by the homepage upload endpoint, which continues to require an approved session. The disabled 5 GB quota fields in the legacy admin design were not implemented; current limits are 1 GiB per registered upload, 5 MB for the homepage endpoint, and 1–10 downloads per share. Permanent account deletion removes that user's share records and associated stored files.
+The admin interface uses MySQL for role, approval and account status checks on every protected request. Usage totals and download events are not stored in the current share registry, so unavailable metrics are labeled as such. The only admin setting currently persisted is the guest-upload flag; it is not enforced by the homepage upload endpoint, which continues to require an approved session. The disabled 5 GB quota fields in the legacy admin design were not implemented; current limits are 1 GiB per registered upload, 5 MiB for the homepage endpoint, and 1–3 or 1–10 downloads for homepage or registered shares. Permanent account deletion removes that user's share records and associated stored files.
 
-The database schema has `upload_limit_bytes` and `download_limit_bytes` columns, but the current application does not enforce aggregate per-account byte quotas. The configured per-file upload caps and per-share download limits are enforced. Do not treat the schema defaults as active quota policy.
+The database schema has `upload_limit_bytes` and `download_limit_bytes` columns, but the current application does not enforce aggregate per-account byte quotas. The configured per-file upload caps and per-share download limits are enforced. The JSON share registry serializes reservations only inside one Node.js process; multi-process or multi-host deployments require transactional quota storage (for example, a database row update with a conditional remaining-count check) before they can guarantee the download cap. Do not treat the schema defaults as active quota policy.
 
 ## How a share works
 
@@ -140,21 +140,21 @@ This section describes the current request flow in the order it happens.
 
 ### 1. Start the server and middleware
 
-`app.js` loads environment variables, installs Helmet, CSRF protection, sessions, rate limits and API routes, serves static assets and the Vite production build, and waits for MySQL before listening.
+`backend/app.js` configures Express, installs the shared security modules, registers APIs and serves the Vite production build. `backend/server.js` waits for MySQL and starts the server.
 
 ### 2. Create an account and start a session
 
 1. React signup and login pages bootstrap a CSRF token from `GET /api/auth/csrf`.
-2. `routes/auth.js` sends JSON form requests to `controllers/authController.js`.
+2. `security/authentication/authRoutes.js` sends JSON form requests to `security/authentication/authController.js`.
 3. The controller validates submitted data, checks unique email and username values, and hashes passwords with bcrypt.
 4. On successful login, the app regenerates the session and stores the signed-in user there.
 
 ### 3. Upload and create a share
 
 1. The signed-in user submits the React dashboard form.
-2. After CSRF and session checks, Multer accepts one file up to 1 GiB under `uploads/` for registered users; the homepage endpoint remains capped at 5 MB.
-3. `controllers/fileController.js` rejects unexpected fields and validates the share name, description, download limit and required expiry duration.
-4. The server generates a random share key and saves the upload metadata, owner ID, download allowance and UTC deadline in `uploads/shares.json`.
+2. After CSRF and session checks, Multer accepts one file up to 1 GiB under `backend/uploads/` for registered users; the homepage endpoint remains capped at 5 MiB.
+3. `backend/controllers/fileController.js` rejects unexpected fields and validates the share name, description, download limit and required expiry duration.
+4. The server generates a random share key and saves the upload metadata, owner ID, download allowance and UTC deadline in `backend/uploads/shares.json`.
 5. The dashboard displays the saved deadline and remaining downloads alongside the copy-link control.
 
 ### 4. Open and download a share
@@ -166,28 +166,28 @@ This section describes the current request flow in the order it happens.
 
 ### 5. Update account settings
 
-The settings page submits profile, team, and password changes through `/api/settings` to `controllers/settingsController.js`. Changes require a valid signed-in session and CSRF token.
+The settings page submits profile, team, and password changes through `/api/settings` to `backend/controllers/settingsController.js`. Changes require a valid signed-in session and CSRF token.
 
 ## Project structure
 
 ```text
 .
-├── app.js                    # Express setup, middleware, and startup
-├── assets/images/            # Homepage and sharing illustrations
-├── config/                   # MySQL pool and session store
-├── controllers/              # Authentication, files, and settings
-├── css/                      # Page stylesheets
-├── database/schema.sql       # Users and sessions tables
-├── routes/                   # Authentication and dashboard routes
-├── test/                     # Node.js tests
-├── uploads/                  # Runtime uploads and share metadata
-├── utils/                    # Validation, errors, and encryption helper
-├── .env.example              # Environment variable template
-└── package.json              # Dependencies and scripts
+├── frontend/                 # React, Vite, public assets, CSS and API client
+├── backend/                  # Express app/server, routes, controllers, services, tests and runtime uploads
+├── database/                 # MySQL connection, schema and migrations
+├── security/                 # Authentication, authorization, CSRF, session, validation and security config
+├── .env                      # Local secrets; ignored by Git
+├── .env.example              # Safe configuration template
+├── .gitignore                # Excludes dependencies, builds and private uploads
+├── .gitattributes            # Repository text and line-ending rules
+├── README.md                 # Setup and operational documentation
+├── package.json              # Backend dependencies and root build/test/start scripts
+└── package-lock.json         # Reproducible backend dependency install
 ```
 
-`uploads/` is runtime data. Do not commit uploaded user files, `uploads/shares.json`, or `.env`. The registry contains bearer share keys and private file metadata. Removing a registry from a later Git revision does not remove earlier copies from repository history; if it was pushed, treat affected links as exposed and coordinate link revocation plus history cleanup before sharing that repository. The `utils/fileEncryption.js` helper provides AES-256-GCM buffer encryption functions, but it is **not connected to the current upload/download flow**.
+The root keeps the backend package manifest and lockfile because they provide the documented root commands and backend dependencies. `frontend/package.json` and its lockfile are required to install and build the separate Vite client. Root `node_modules/` is a local install directory and ignored by Git. The local `.env` is kept outside source folders and ignored.
 
+Runtime uploads and `shares.json` live under `backend/uploads/` and are ignored by Git. They were preserved during this reorganization. The registry contains bearer share keys and private file metadata. If registry data was pushed in prior Git history, treat affected links as exposed and coordinate link revocation and history cleanup before sharing the repository. The `backend/services/fileEncryption.js` helper is not connected to the active upload/download flow.
 ## Routes
 
 | Path                  | Purpose                                                    | Access               |
@@ -219,11 +219,11 @@ The app uses bcrypt password hashes, CSRF tokens, login and signup rate limits, 
 Current limitations:
 
 - Uploaded files are stored on the app host in their original form; file contents are not encrypted.
-- Share metadata is stored in `uploads/shares.json`, not in MySQL.
-- The homepage UI offers 1–3 downloads, but the shared upload controller currently accepts up to 10 for that endpoint as well. This server-side policy discrepancy remains under review.
+- Share metadata is stored in `backend/uploads/shares.json`, not in MySQL.
+- Homepage uploads are server-limited to 5 MiB and 3 downloads per share; registered uploads are server-limited to 1 GiB and 10 downloads per share.
 - The JSON registry uses atomic replacement and serializes updates only within one Node.js process. It has no cross-process lock; run one application writer at a time. Multiple workers or replicas can lose concurrent updates or overspend a download quota.
 - Expired files are denied at access time but are not automatically removed. The app has no built-in backup/recovery job. Back up the registry and upload directory together from a consistent snapshot, and protect backups with encrypted storage and access controls.
-- [New shares expire automatically](docs/PHASE_3_SENDER_CONTROLLED_EXPIRY.md). Expiry blocks access and leaves the files on disk. Legacy shares without expiry metadata retain their existing lifetime.
+- [New shares expire automatically](backend/docs/PHASE_3_SENDER_CONTROLLED_EXPIRY.md). Expiry blocks access and leaves the files on disk. Legacy shares without expiry metadata retain their existing lifetime.
 - Password-protected shares, QR codes, peer-to-peer transfers, and client-side encryption are not implemented in the active upload/download flow.
 
 The app does not encrypt file contents itself. Protect the upload volume and backups with host or storage encryption and access controls. Browser traffic must use HTTPS at the reverse proxy. MySQL connections must use verified TLS in production as described above.
@@ -236,7 +236,7 @@ npm --prefix frontend ci
 npm run build       # Build the React frontend for Express
 npm run dev         # Start Express on port 3000
 npm start           # Start Express without the development file watcher
-npm test            # Build the frontend, then run the Node.js suite
+npm test            # Build the frontend, then run backend/tests/*.test.js
 ```
 
 For live frontend editing, run `npm --prefix frontend run dev` in a second terminal and open the Vite URL it prints. Set up MySQL and `.env` before starting Express.
