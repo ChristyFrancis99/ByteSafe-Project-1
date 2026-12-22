@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import UploadForm from './UploadForm.jsx';
+import { ReceiveForm } from './Share.jsx';
 
 const sections = ['home', 'file-transfer', 'about', 'how-it-works'];
 
@@ -14,31 +16,13 @@ function FeatureIllustration({ variant }) {
 }
 
 function useHomepageInteractions() {
-  const [activeTab, setActiveTab] = useState('upload');
-  const [file, setFile] = useState(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
   const [activeStep, setActiveStep] = useState(0);
   const activeStepRef = useRef(0);
-  const [uploading, setUploading] = useState(false);
-  const [csrfToken, setCsrfToken] = useState('');
-  const [currentUser, setCurrentUser] = useState(null);
-  const nameRef = useRef(null);
-  const fileInputRef = useRef(null);
   const selectStep = (index) => {
     activeStepRef.current = index;
     setActiveStep(index);
   };
-
-  useEffect(() => {
-    let active = true;
-    fetch('/api/auth/csrf', { credentials: 'include', headers: { Accept: 'application/json' } })
-      .then((response) => response.json())
-      .then((data) => { if (active) { setCsrfToken(data.csrfToken || ''); setCurrentUser(data.user || null); } })
-      .catch(() => { if (active) setError('The file transfer service is temporarily unavailable.'); });
-    return () => { active = false; };
-  }, []);
 
   useEffect(() => {
     let frame = 0;
@@ -142,86 +126,53 @@ function useHomepageInteractions() {
     };
   }, []);
 
-  const selectFile = (picked) => {
-    setError('');
-    if (!picked) { setFile(null); return; }
-    setFile(picked);
-    if (nameRef.current && !nameRef.current.value) nameRef.current.value = picked.name.replace(/\.[^.]+$/, '').slice(0, 100);
-  };
-  const upload = (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    if (file && file.size > 5 * 1024 * 1024) { setError('Choose a file up to 5 MiB.'); return; }
-    const button = form.querySelector('button[type="submit"]');
-    setBusy(true); setError(''); setUploading(true);
-    const request = new XMLHttpRequest();
-    request.open('POST', '/api/home/upload');
-    const token = csrfToken;
-    if (token) request.setRequestHeader('X-CSRF-Token', token);
-    request.setRequestHeader('Accept', 'application/json');
-    request.addEventListener('load', () => {
-      setBusy(false); setUploading(false);
-      if (request.status >= 400) { let body = {}; try { body = JSON.parse(request.responseText); } catch {} setError(body.error || 'The upload could not be completed. Please try again.'); return; }
-      window.location.assign('/dashboard');
-    });
-    request.addEventListener('error', () => { setBusy(false); setUploading(false); setError('Upload failed because of a network error. Please try again.'); });
-    const body = new FormData(form); body.set('expiryDuration', '24h');
-    request.send(body);
-    if (button) button.textContent = 'Uploading…';
-  };
-  return { activeTab, setActiveTab, file, selectFile, fileInputRef, nameRef, error, busy, upload, activeSection, activeStep, setActiveStep: selectStep, uploading, csrfToken, currentUser };
+  return { activeSection, activeStep, setActiveStep: selectStep };
 }
 
 function Home() {
   const ui = useHomepageInteractions();
-  const message = new URLSearchParams(window.location.search).get('message');
-  const csrfToken = ui.csrfToken;
-  const currentUser = ui.currentUser;
-  const action = currentUser ? '/login' : '/signup';
-  const ctaLabel = currentUser ? 'Login' : 'Get Started';
+  const [activeTab, setActiveTab] = useState('upload');
+  const send = () => setActiveTab('upload');
+  const receive = () => setActiveTab('download');
   const navItems = [['home', 'Home'], ['file-transfer', 'File Transfer'], ['about', 'About'], ['how-it-works', 'How It Works']];
-  const onDrop = (event) => {
-    event.preventDefault(); event.currentTarget.classList.remove('is-dragging');
-    ui.selectFile(event.dataTransfer.files[0]);
-    if (event.dataTransfer.files[0] && ui.fileInputRef.current) {
-      const transfer = new DataTransfer(); transfer.items.add(event.dataTransfer.files[0]); ui.fileInputRef.current.files = transfer.files;
-    }
-  };
   return <>
     <header className="site-header home-header"><div className="site-nav-wrap">
       <Link className="wordmark" to="/" aria-label="ByteSafe home">ByteSafe</Link>
       <nav className="desktop-nav" aria-label="Main navigation">{navItems.map(([id, label]) => <a key={id} className={ui.activeSection === id ? 'nav-current' : ''} href={`#${id}`} data-nav-section={id} aria-current={ui.activeSection === id ? 'location' : undefined}>{id === 'home' && <HomeIcon/>}{label}</a>)}</nav>
-      <nav className="desktop-actions" aria-label="Account navigation"><Link className="button button-outline button-small" to="/login">Login</Link><Link className="button button-orange button-small" to="/signup">Register User</Link></nav>
-      <details className="mobile-nav"><summary aria-label="Open navigation">Menu</summary><nav aria-label="Mobile navigation">{navItems.map(([id, label]) => <a key={id} href={`#${id}`} data-nav-section={id} className={ui.activeSection === id ? 'nav-current' : ''} aria-current={ui.activeSection === id ? 'location' : undefined}>{id === 'home' && <HomeIcon/>}{label}</a>)}<Link to="/login">Login</Link><Link to="/signup">Register User</Link></nav></details>
+      <nav className="desktop-actions" aria-label="Transfer actions">
+        <a className="button button-outline button-small" href="#file-transfer" onClick={receive}>Download</a>
+        <a className="button button-orange button-small" href="#file-transfer" onClick={send}>Send a file</a>
+      </nav>
+      <details className="mobile-nav"><summary aria-label="Open navigation">Menu</summary><nav aria-label="Mobile navigation" onClick={e => { e.currentTarget.closest('details').open = false; }}>{navItems.map(([id, label]) => <a key={id} href={`#${id}`} data-nav-section={id} className={ui.activeSection === id ? 'nav-current' : ''} aria-current={ui.activeSection === id ? 'location' : undefined}>{id === 'home' && <HomeIcon/>}{label}</a>)}<a href="#file-transfer" onClick={receive}>Download</a><a href="#file-transfer" onClick={send}>Send a file</a></nav></details>
     </div></header>
     <main>
-      <section className="hero" id="home" aria-labelledby="hero-title"><div className="hero-content-panel">{message && <div className="site-notice" role="status">{message}</div>}<p className="eyebrow">FILE SHARING, MADE CLEAR</p><h1 id="hero-title">Share Files.<br/><span>Not Your Privacy.</span></h1><p className="hero-copy">Create a share link with a download limit and keep track of files you share.</p><div className="hero-actions"><Link className="button button-orange" to={action}>{ctaLabel}</Link><a className="button button-outline" href="#about">Learn More</a></div></div></section>
+      <section className="hero" id="home" aria-labelledby="hero-title"><div className="hero-content-panel"><p className="eyebrow">FILE SHARING, MADE CLEAR</p><h1 id="hero-title">Share Files.<br/><span>Not Your Privacy.</span></h1><p className="hero-copy">Encrypt a file in your browser, set a download limit and choose when the link expires.</p><div className="hero-actions"><a className="button button-orange" href="#file-transfer" onClick={send}>Send a file</a><a className="button button-outline" href="#about">Learn More</a></div></div></section>
 
-      <section className="home-transfer-section" id="file-transfer" aria-labelledby="transfer-title"><div className="section-width"><div className="home-transfer-heading"><div><p className="eyebrow">SEND OR RECEIVE A FILE</p><h2 id="transfer-title">File transfer</h2><p>Upload one file up to 5 MiB after signing in, or download a file with its share key.</p></div><div className="home-transfer-tabs" role="tablist" aria-label="Choose upload or download"><button className={ui.activeTab === 'upload' ? 'is-active' : ''} type="button" role="tab" id="home-upload-tab" aria-controls="home-upload-panel" aria-selected={ui.activeTab === 'upload'} onClick={() => ui.setActiveTab('upload')}>Upload</button><button className={ui.activeTab === 'download' ? 'is-active' : ''} type="button" role="tab" id="home-download-tab" aria-controls="home-download-panel" aria-selected={ui.activeTab === 'download'} onClick={() => ui.setActiveTab('download')}>Download</button></div></div>
-        <form className="home-transfer-panel" id="home-upload-panel" action="/home/upload" method="post" encType="multipart/form-data" role="tabpanel" aria-labelledby="home-upload-tab" hidden={ui.activeTab !== 'upload'} onSubmit={ui.upload}>
-          <input type="hidden" name="_csrf" value={csrfToken}/>
-          <label className="home-transfer-file" htmlFor="home-transfer-file" onDragEnter={(e) => {e.preventDefault(); e.currentTarget.classList.add('is-dragging');}} onDragOver={(e) => {e.preventDefault(); e.currentTarget.classList.add('is-dragging');}} onDragLeave={(e) => {e.preventDefault(); e.currentTarget.classList.remove('is-dragging');}} onDrop={onDrop}>
-            <span className="home-transfer-upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
-            <strong id="home-transfer-file-name">{ui.file?.name || 'Choose a file or drag it here'}</strong><span id="home-transfer-file-info">{ui.file ? `${(ui.file.size / (1024 * 1024)).toFixed(2)} MB · Maximum 5 MiB` : 'One file · Any format · Maximum 5 MiB'}</span><span className="home-transfer-browse">Browse files</span><input ref={ui.fileInputRef} id="home-transfer-file" type="file" name="file" required onChange={(e) => ui.selectFile(e.target.files[0])}/>
-          </label>
-          <label className="home-transfer-name" htmlFor="home-transfer-name">File name<input ref={ui.nameRef} id="home-transfer-name" type="text" name="name" maxLength="100" placeholder="Name this share" required/></label>
-          <div className="home-transfer-options"><label htmlFor="home-transfer-limit">Download limit<select id="home-transfer-limit" name="limit">{[1,2,3].map((limit) => <option key={limit} value={limit}>{limit} {limit === 1 ? 'download' : 'downloads'}</option>)}</select></label><button className="button button-orange" type="submit" disabled={ui.busy}>{ui.uploading ? 'Uploading…' : 'Create share link'}</button></div>
-          <p className="home-transfer-error" role="alert" hidden={!ui.error}>{ui.error}</p>
-        </form>
-        <form className="home-transfer-panel" id="home-download-panel" action="/download" method="post" role="tabpanel" aria-labelledby="home-download-tab" hidden={ui.activeTab !== 'download'}><input type="hidden" name="_csrf" value={csrfToken}/><label className="home-transfer-name" htmlFor="home-share-key">Transfer ID or share key<input id="home-share-key" type="text" name="secure_key" maxLength="128" placeholder="Paste the transfer ID or share key" required/></label><button className="button button-orange" type="submit">Download file</button></form>
+      <section className="home-transfer-section" id="file-transfer" aria-labelledby="transfer-title"><div className="section-width"><div className="home-transfer-heading"><div><p className="eyebrow">SEND OR RECEIVE A FILE</p><h2 id="transfer-title">File transfer</h2><p>Send a file with a passcode or open a link someone shared with you.</p></div><div className="home-transfer-tabs" role="tablist" aria-label="Choose upload or download"><button className={activeTab === 'upload' ? 'is-active' : ''} type="button" role="tab" id="home-upload-tab" aria-controls="home-upload-panel" aria-selected={activeTab === 'upload'} onClick={() => setActiveTab('upload')}>Upload</button><button className={activeTab === 'download' ? 'is-active' : ''} type="button" role="tab" id="home-download-tab" aria-controls="home-download-panel" aria-selected={activeTab === 'download'} onClick={() => setActiveTab('download')}>Download</button></div></div>
+        <div className="home-transfer-panel" id="home-upload-panel" role="tabpanel" aria-labelledby="home-upload-tab" hidden={activeTab !== 'upload'}>
+          <UploadForm/>
+        </div>
+        <div className="home-transfer-panel" id="home-download-panel" role="tabpanel" aria-labelledby="home-download-tab" hidden={activeTab !== 'download'}>
+          <ReceiveForm/>
+        </div>
       </div></section>
 
-      <section className="content-section section-width about-section" id="about" aria-labelledby="about-title"><div className="section-intro"><p className="eyebrow">ABOUT BYTESAFE</p><h2 id="about-title">Your Files. Your Control.</h2><p>ByteSafe helps you create simple file links with clear limits. Here is what this version supports today.</p></div><div className="feature-grid">
-        <article className="feature-card feature-card--privacy"><div className="feature-visual" aria-hidden="true"><div className="feature-glow"/><FeatureIllustration variant="privacy"/></div><div className="feature-body"><div className="feature-meta"><span className="feature-number">01</span><span className="feature-tag">Random share keys</span></div><h3>Privacy First</h3><p>Share links use random keys and a download limit. Shared files remain on the app host until removed.</p></div></article>
-        <article className="feature-card feature-card--security"><div className="feature-visual" aria-hidden="true"><div className="feature-glow"/><FeatureIllustration variant="security"/></div><div className="feature-body"><div className="feature-meta"><span className="feature-number">02</span><span className="feature-tag">bcrypt &amp; sessions</span></div><h3>Account Security</h3><p>Passwords are stored as bcrypt hashes, and account pages use protected server sessions.</p><small className="feature-note">File contents are not encrypted in this version.</small></div></article>
-        <article className="feature-card feature-card--limits"><div className="feature-visual" aria-hidden="true"><div className="feature-glow"/><FeatureIllustration variant="limits"/></div><div className="feature-body"><div className="feature-meta"><span className="feature-number">03</span><span className="feature-tag">1–3 homepage · 1–10 registered</span></div><h3>Limited Sharing</h3><p>Allow one to three homepage downloads or up to ten registered downloads, and set the link to expire after 1 hour, 24 hours or 7 days.</p></div></article>
+      <section className="content-section section-width about-section" id="about" aria-labelledby="about-title"><div className="section-intro"><p className="eyebrow">ABOUT BYTESAFE</p><h2 id="about-title">Your Files. Your Control.</h2><p>Choose who gets the link and passcode, how often the file can be downloaded and when access ends.</p></div><div className="feature-grid">
+        <article className="feature-card feature-card--privacy"><div className="feature-visual" aria-hidden="true"><div className="feature-glow"/><FeatureIllustration variant="privacy"/></div><div className="feature-body"><div className="feature-meta"><span className="feature-number">01</span><span className="feature-tag">Random share keys</span></div><h3>Privacy First</h3><p>Each link contains a fresh random secret. Your browser keeps that secret out of requests to the server.</p></div></article>
+        <article className="feature-card feature-card--security"><div className="feature-visual" aria-hidden="true"><div className="feature-glow"/><FeatureIllustration variant="security"/></div><div className="feature-body"><div className="feature-meta"><span className="feature-number">02</span><span className="feature-tag">AES-256-GCM</span></div><h3>Browser Encryption</h3><p>Your browser encrypts the file, its name and its extension before upload. The recipient needs both the link and the passcode.</p></div></article>
+        <article className="feature-card feature-card--limits"><div className="feature-visual" aria-hidden="true"><div className="feature-glow"/><FeatureIllustration variant="limits"/></div><div className="feature-body"><div className="feature-meta"><span className="feature-number">03</span><span className="feature-tag">1–10 downloads</span></div><h3>Limited Sharing</h3><p>Choose up to ten downloads. The link expires after one hour, one day or seven days, or when its last download is used.</p></div></article>
       </div></section>
 
-      <section className="content-section steps-section" id="how-it-works" aria-labelledby="steps-title"><div className="section-width steps-split"><div className="steps-intro-col"><span className="steps-pill">How it works?</span><h2 id="steps-title">How It Works</h2><p className="steps-lead">Four steps using the transfer features available in ByteSafe today.</p><p className="implementation-note">Encryption, device-side decryption and peer-to-peer transfer are not implemented yet.</p><div className="steps-intro-actions"><Link className="button button-orange button-small" to={action}>{ctaLabel}</Link></div></div><ol className="steps-timeline" data-current-step={ui.activeStep} aria-label="Transfer workflow steps">{[['Select files','Choose a file from your device, up to 5 MiB.'],['Set a limit','Choose how long the link lasts and how many downloads it allows.'],['Share the link','ByteSafe stores the file on the app host and creates a random share key.'],['Recipient downloads','The recipient opens the link and downloads the file from the app host.']].map(([title, desc], i) => <li key={title} className={`timeline-item${i === ui.activeStep ? ' is-current' : ''}${i < ui.activeStep ? ' is-passed is-connected' : ''}`} data-step={i + 1}><button type="button" className="timeline-node" aria-pressed={i === ui.activeStep} aria-label={`Step ${i + 1}: ${title}`} onClick={() => ui.setActiveStep(i)}>{i + 1}</button><div className="timeline-card" data-step-card={i}><h3 className="timeline-card-title">{title}</h3><p className="timeline-card-desc">{desc}</p></div></li>)}</ol></div></section>
+      <section className="content-section steps-section" id="how-it-works" aria-labelledby="steps-title"><div className="section-width steps-split"><div className="steps-intro-col"><span className="steps-pill">How it works?</span><h2 id="steps-title">How It Works</h2><p className="steps-lead">Send a file in a few steps. Neither person needs an account.</p><div className="steps-intro-actions"><a className="button button-orange button-small" href="#file-transfer" onClick={send}>Send a file</a></div></div><ol className="steps-timeline" data-current-step={ui.activeStep} aria-label="Transfer workflow steps">{[
+        ['Choose a file', 'Pick a file and enter a long, unique passcode.'],
+        ['Set a limit', 'Choose the number of downloads and the expiry. Your browser encrypts the file before uploading it.'],
+        ['Share the link', 'Copy the complete link and send the passcode separately.'],
+        ['Decrypt and save', 'The recipient opens the link and enters the passcode to decrypt the file on their device.']
+      ].map(([title, desc], i) => <li key={title} className={`timeline-item${i === ui.activeStep ? ' is-current' : ''}${i < ui.activeStep ? ' is-passed is-connected' : ''}`} data-step={i + 1}><button type="button" className="timeline-node" aria-pressed={i === ui.activeStep} aria-label={`Step ${i + 1}: ${title}`} onClick={() => ui.setActiveStep(i)}>{i + 1}</button><div className="timeline-card" data-step-card={i}><h3 className="timeline-card-title">{title}</h3><p className="timeline-card-desc">{desc}</p></div></li>)}</ol></div></section>
 
-      <section className="final-cta section-width" aria-labelledby="cta-title"><div className="final-cta-copy"><h2 id="cta-title">Ready to share a file?</h2><p>Share your files with confidence. Get started with a secure, download-limited link and stay in control of how your files are accessed.</p><Link className="button button-orange" to={action}>Start Sharing</Link></div></section>
+      <section className="final-cta section-width" aria-labelledby="cta-title"><div className="final-cta-copy"><h2 id="cta-title">Ready to share a file?</h2><p>Choose a file, create a passcode and send a link that expires automatically.</p><a className="button button-orange" href="#file-transfer" onClick={send}>Start Sharing</a></div></section>
     </main>
-    <footer className="site-footer home-footer"><div className="section-width footer-inner"><div className="footer-columns"><nav aria-label="Explore ByteSafe"><h2>Explore</h2><a href="#home">Home</a><a href="#about">About</a><a href="#how-it-works">How it works</a></nav><div className="footer-about"><h2>File sharing, made clear.</h2><p>Create a share link with a download limit and keep track of the files you share.</p></div><div className="footer-cta"><p>Ready to connect</p><Link className="footer-cta-link" to={action}>{ctaLabel}<span aria-hidden="true">↗</span></Link></div></div><div className="footer-wordmark" aria-label="ByteSafe">BYTESAFE</div><div className="footer-bottom"><span>{new Date().getFullYear()} ByteSafe</span><a href="#home">Back to Top <svg className="button-arrow-icon button-arrow-icon--up" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m0 0L6 11m6-6 6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></a></div></div></footer>
+    <footer className="site-footer home-footer"><div className="section-width footer-inner"><div className="footer-columns"><nav aria-label="Explore ByteSafe"><h2>Explore</h2><a href="#home">Home</a><a href="#about">About</a><a href="#how-it-works">How it works</a></nav><div className="footer-about"><h2>File sharing, made clear.</h2><p>Encrypt a file in your browser, set a download limit and choose when the link expires.</p></div><div className="footer-cta"><p>Ready to connect</p><a className="footer-cta-link" href="#file-transfer" onClick={send}>Send a file<span aria-hidden="true">↗</span></a></div></div><div className="footer-wordmark" aria-label="ByteSafe">BYTESAFE</div><div className="footer-bottom"><span>{new Date().getFullYear()} ByteSafe</span><a href="#home">Back to Top <svg className="button-arrow-icon button-arrow-icon--up" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5m0 0L6 11m6-6 6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></a></div></div></footer>
   </>;
 }
 

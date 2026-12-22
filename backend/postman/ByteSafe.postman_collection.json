@@ -1,0 +1,263 @@
+{
+  "info": {
+    "name": "ByteSafe backend",
+    "description": "Set the Postman working directory to backend/postman or select sample.bsf as the binary body of Upload encrypted sample. Run all requests in order. The public demo token belongs only to this disposable fixture. No Railway credentials are needed in Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://127.0.0.1:4000",
+      "type": "string"
+    },
+    {
+      "key": "sampleToken",
+      "value": "pLU6XPAql2cJWQDNv_lmHNtCLygSHmzmZ8sX7-DkXm8",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Health check returns 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().status).to.equal('ok');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upload encrypted sample",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sampleToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/octet-stream"
+          },
+          {
+            "key": "X-Bytesafe-Salt",
+            "value": "TmuXEub7RVsmNJ3D83qNVw"
+          },
+          {
+            "key": "X-Download-Limit",
+            "value": "1"
+          },
+          {
+            "key": "X-Expires-In",
+            "value": "1h"
+          }
+        ],
+        "url": "{{baseUrl}}/api/files",
+        "body": {
+          "mode": "file",
+          "file": {
+            "src": "sample.bsf"
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Upload encrypted sample returns 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "    const id = pm.response.json().fileId;",
+              "    pm.expect(id).to.be.a('string').with.lengthOf(36);",
+              "    pm.collectionVariables.set('fileId', id);",
+              "    pm.collectionVariables.unset('reservationId');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read public metadata",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/files/{{fileId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Read public metadata returns 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.available).to.equal(true);",
+              "    pm.expect(data.salt).to.equal('TmuXEub7RVsmNJ3D83qNVw');",
+              "    pm.expect(data).to.have.keys('available', 'salt', 'argon2id', 'cryptoVersion', 'packageVersion', 'expiresAt');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject wrong token",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer k1rlEe03sASHl_FMtYg6AVeyqBYkXo8fpV_Lb2Ad8kE"
+          }
+        ],
+        "url": "{{baseUrl}}/api/files/{{fileId}}/reservations"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Reject wrong token returns 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "    pm.expect(pm.response.json()).to.eql({ error: 'File unavailable.' });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reserve one download",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sampleToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/files/{{fileId}}/reservations"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Reserve one download returns 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "    const id = pm.response.json().reservationId;",
+              "    pm.expect(id).to.be.a('string').with.lengthOf(36);",
+              "    pm.collectionVariables.set('reservationId', id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Download and compare encrypted bytes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sampleToken}}"
+          },
+          {
+            "key": "X-Reservation-Id",
+            "value": "{{reservationId}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/files/{{fileId}}/download"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Download and compare encrypted bytes returns 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/octet-stream');",
+              "    pm.expect(pm.response.headers.get('Cache-Control')).to.equal('no-store');",
+              "    const bytes = require('buffer').Buffer.from(pm.response.stream);",
+              "    pm.expect(bytes.toString('base64')).to.equal('QlNGMX3Ld0HRRAaMStNXppDU3s3GStra63TGj6mIVNhAgPpnpFCLzXrVZoZp1GPrNR4F3QlAD4JjlyIaEZMxUjdGYCA48Nw4NAJYK4Gnlkw2xRJSX2DltxQwR0s0qFiKUPpl+vzRGblZhrVJqfmiZYhqGYNgwGnIh3/Eftph4dpUijrRsuobhLW8s3cFNCddRFR6fVQ6JuVrEtBDao2bLQKcUub8Kknr49YYaDizFerpkzDPkDf9UHVeeOYuWhKqiz3510ENPWLSOC5sAbOGiWSsCz5M759G8e5H');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject repeated download",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sampleToken}}"
+          },
+          {
+            "key": "X-Reservation-Id",
+            "value": "{{reservationId}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/files/{{fileId}}/download"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Reject repeated download returns 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "    pm.expect(pm.response.json()).to.eql({ error: 'File unavailable.' });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Confirm share is unavailable",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/files/{{fileId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Confirm share is unavailable returns 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "    pm.expect(pm.response.json()).to.eql({ error: 'File unavailable.' });",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

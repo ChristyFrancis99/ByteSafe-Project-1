@@ -1,4 +1,27 @@
 @import '../public/css/public.css';
-@import '../public/css/auth.css';
 
-/* The existing stylesheets remain the visual source of truth during migration. */
+.home-transfer-section { scroll-margin-top: 36px; }
+.content-section { scroll-margin-top: 76px; }
+.transfer-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.transfer-form h3, .transfer-form p { margin: 0; }
+.transfer-form h3 { color: var(--blue-dark); font-size: 22px; }
+.transfer-form p:not(.home-transfer-error), .transfer-actions span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.transfer-form input, .transfer-form label { min-width: 0; }
+.transfer-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.transfer-form button:disabled { cursor: wait; opacity: .7; }
+.share-page #root { min-height: 100svh; display: flex; flex-direction: column; }
+.share-card { margin: 0 auto; border-radius: 14px; box-shadow: 0 10px 30px rgba(21,61,135,.06); }
+.share-card .transfer-form { margin-top: 24px; }
+@media (max-width: 500px) {
+  .transfer-actions .button { width: 100%; }
+  .share-main { padding-block: 32px; }
+}
