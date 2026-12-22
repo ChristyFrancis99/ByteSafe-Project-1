@@ -59,7 +59,8 @@ body.auth-page {
   background: url("../assets/images/friendly-file-sharing-collaboration.png")
     center / contain no-repeat;
 }
-.signup-page .auth-layout::before {
+.signup-page .auth-layout::before,
+.login-page .auth-layout::before {
   background-image: url("../assets/images/friendly-file-sharing-collaboration-1.png");
 }
 .auth-brand {
@@ -248,43 +249,48 @@ body.auth-page {
   color: var(--muted);
   font-size: 12px;
 }
-.auth-footer {
-  padding: 13px 16px 18px;
-  color: var(--muted);
-  text-align: center;
-  font-size: 12px;
-}
-body.signup-page .auth-card h1 {
+body.signup-page .auth-card h1,
+body.login-page .auth-card h1 {
   font-size: 29px;
 }
-body.signup-page .auth-intro {
+body.signup-page .auth-intro,
+body.login-page .auth-intro {
   margin-bottom: 17px;
 }
-body.signup-page .auth-divider {
+body.signup-page .auth-divider,
+body.login-page .auth-divider {
   margin: 14px 0 10px;
 }
-body.signup-page .auth-form {
+body.signup-page .auth-form,
+body.login-page .auth-form {
   gap: 5px;
 }
-body.signup-page .auth-form input {
+body.signup-page .auth-form input,
+body.login-page .auth-form input {
   min-height: 41px;
 }
-body.signup-page .auth-submit {
+body.signup-page .auth-submit,
+body.login-page .auth-submit {
   min-height: 43px;
 }
 /* The wide scene has a blank right half for the registration form. */
 @media (min-width: 1200px) {
-  .signup-page .auth-main {
+  .signup-page .auth-main,
+  .login-page .auth-main {
+    padding-bottom: 0;
     background: url("../assets/images/collaborative-file-sharing-scene.png") left
-      bottom / contain no-repeat;
+      bottom / auto 100% no-repeat;
   }
-  .signup-page .auth-layout {
+  .signup-page .auth-layout,
+  .login-page .auth-layout {
     grid-template-columns: minmax(0, 620px) 430px;
   }
-  .signup-page .auth-layout::before {
+  .signup-page .auth-layout::before,
+  .login-page .auth-layout::before {
     content: none;
   }
-  .signup-page .auth-panel {
+  .signup-page .auth-panel,
+  .login-page .auth-panel {
     grid-column: 2;
   }
 }
@@ -300,9 +306,6 @@ body.signup-page .auth-submit {
   }
   .auth-form input {
     font-size: 16px;
-  }
-  .auth-footer {
-    padding-top: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

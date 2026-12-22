@@ -97,6 +97,5 @@ export default function AuthPage({ mode }) {
         </section>
       </div>
     </main>
-    <footer className="auth-footer">ByteSafe · Private, secure and simple file sharing.</footer>
   </div>;
 }
