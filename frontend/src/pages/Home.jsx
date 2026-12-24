@@ -139,11 +139,11 @@ function Home() {
     <header className="site-header home-header"><div className="site-nav-wrap">
       <Link className="wordmark" to="/" aria-label="ByteSafe home">ByteSafe</Link>
       <nav className="desktop-nav" aria-label="Main navigation">{navItems.map(([id, label]) => <a key={id} className={ui.activeSection === id ? 'nav-current' : ''} href={`#${id}`} data-nav-section={id} aria-current={ui.activeSection === id ? 'location' : undefined}>{id === 'home' && <HomeIcon/>}{label}</a>)}</nav>
-      <nav className="desktop-actions" aria-label="Transfer actions">
-        <a className="button button-outline button-small" href="#file-transfer" onClick={receive}>Download</a>
-        <a className="button button-orange button-small" href="#file-transfer" onClick={send}>Send a file</a>
+      <nav className="desktop-actions" aria-label="Account actions">
+        <Link className="button button-outline button-small" to="/login">Log in</Link>
+        <Link className="button button-orange button-small" to="/register">Register</Link>
       </nav>
-      <details className="mobile-nav"><summary aria-label="Open navigation">Menu</summary><nav aria-label="Mobile navigation" onClick={e => { e.currentTarget.closest('details').open = false; }}>{navItems.map(([id, label]) => <a key={id} href={`#${id}`} data-nav-section={id} className={ui.activeSection === id ? 'nav-current' : ''} aria-current={ui.activeSection === id ? 'location' : undefined}>{id === 'home' && <HomeIcon/>}{label}</a>)}<a href="#file-transfer" onClick={receive}>Download</a><a href="#file-transfer" onClick={send}>Send a file</a></nav></details>
+      <details className="mobile-nav"><summary aria-label="Open navigation">Menu</summary><nav aria-label="Mobile navigation" onClick={e => { e.currentTarget.closest('details').open = false; }}>{navItems.map(([id, label]) => <a key={id} href={`#${id}`} data-nav-section={id} className={ui.activeSection === id ? 'nav-current' : ''} aria-current={ui.activeSection === id ? 'location' : undefined}>{id === 'home' && <HomeIcon/>}{label}</a>)}<Link to="/login">Log in</Link><Link to="/register">Register</Link></nav></details>
     </div></header>
     <main>
       <section className="hero" id="home" aria-labelledby="hero-title"><div className="hero-content-panel"><p className="eyebrow">FILE SHARING, MADE CLEAR</p><h1 id="hero-title">Share Files.<br/><span>Not Your Privacy.</span></h1><p className="hero-copy">Encrypt a file in your browser, set a download limit and choose when the link expires.</p><div className="hero-actions"><a className="button button-orange" href="#file-transfer" onClick={send}>Send a file</a><a className="button button-outline" href="#about">Learn More</a></div></div></section>

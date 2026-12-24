@@ -8,7 +8,11 @@ const dist = path.resolve(__dirname, '../../../frontend/dist');
 router.use('/assets', express.static(path.join(dist, 'assets'), { index: false, redirect: false }));
 
 // React routes
-router.get(['/', '/download', '/download/:fileId'], (req, res) => {
+router.get([
+  '/', '/login', '/signup', '/register', '/waiting',
+  '/dashboard', '/dashboard/settings', '/admin', '/admin/*',
+  '/download', '/download/:fileId'
+], (req, res) => {
   res.sendFile('index.html', { root: dist });
 });
 

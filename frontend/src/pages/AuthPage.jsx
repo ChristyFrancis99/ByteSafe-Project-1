@@ -13,6 +13,10 @@ export default function AuthPage({ mode }) {
 
   useEffect(() => {
     let active = true;
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = '/css/auth.css';
+    document.head.append(stylesheet);
     document.body.classList.add('auth-page', signup ? 'signup-page' : 'login-page');
     document.title = signup ? 'Create account · ByteSafe' : 'Log in · ByteSafe';
     api('/auth/csrf').then((data) => {
@@ -24,6 +28,7 @@ export default function AuthPage({ mode }) {
     });
     return () => {
       active = false;
+      stylesheet.remove();
       document.body.classList.remove('auth-page', 'signup-page', 'login-page');
     };
   }, [signup]);
