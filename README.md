@@ -31,9 +31,7 @@ Open [ByteSafe](https://127.0.0.1:4000/) in a browser that trusts the certificat
 4. Opening the link checks availability. Starting the transfer consumes a download. After a typo, retry decryption in the same tab. Reloading loses the encrypted copy in that tab. With a one-download limit, a fresh visit should now show that the file is unavailable.
 
 A loopback link points to the device opening it. To test across laptops, use the same URL and port on each laptop with both servers connected to the same MySQL database, or use a shared HTTPS deployment.
-
 ## Development
-
 - Rebuild after frontend edits with `npm.cmd --prefix frontend run build` from the repository root. For live editing, leave the backend running on port 4000 and run `npm.cmd --prefix frontend run dev` in another terminal. Vite uses the local HTTPS files and proxies `/api` to Express.
 - Run `npm.cmd test` in `backend/` after building. It uses an isolated MySQL instance. See [API tests and Postman](backend/README.md#run-the-tests) for details.
 - The active pages are [Home](frontend/src/pages/Home.jsx) and [Share](frontend/src/pages/Share.jsx). The other React screens are kept as inactive source files. The documents in `docs/` describe earlier project phases.
